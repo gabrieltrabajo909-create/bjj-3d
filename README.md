@@ -1,53 +1,54 @@
 # Jiu-Jitsu 3D
 
-Juego de jiu-jitsu brasileño en 3D, por turnos, pensado para la Raspberry Pi (anda en cualquier navegador moderno).
-Dos luchadores articulados (columna, cuello, hombros, codos, caderas, rodillas) hacen las técnicas; vos elegís
-**cuál es el mejor movimiento en cada posición**.
+A turn-based 3D Brazilian jiu-jitsu game for learning **the best move in every position**.
+Two articulated fighters (spine, neck, shoulders, elbows, hips, knees) perform each technique; you control Red,
+the computer controls Green. Every match starts standing and progresses until the submission.
 
-**Jugar en línea:** https://gabrieltrabajo909-create.github.io/bjj-3d/
+**Play / install on your phone:** https://gabrieltrabajo909-create.github.io/bjj-3d/
+(open it in the browser → menu → "Add to Home screen"; it works offline).
 
-## Instalar en la Raspberry Pi
+**Install on a Raspberry Pi / Linux:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/main/instalar.sh | bash
 ```
 
-Queda en el menú (Juegos → Jiu-Jitsu 3D), en el escritorio y como comando `bjj-3d`. Funciona sin internet.
-Para actualizar: `bjj-3d actualizar`.
+## Features
 
-## Qué tiene
+- **11 positions** (standing, closed guard, open guard, half guard, side control, knee on belly, mount, back control,
+  turtle, front headlock, ashi garami) and **68 techniques**, each with its own 3D pose and animation.
+- **Body motion engine**: two-bone inverse kinematics with real joint limits (elbow and knee flexion, hip
+  flexion/extension/abduction cone, knees can't point backwards, spine and neck range of motion), damped-spring
+  inertia (heavier fighters move their trunk more slowly), collisions with the mat and between the two bodies,
+  and automatic alignment so transitions (sweeps, takedowns) flow across the mat without bodies crossing.
+- **Success rates** from studies and tournament statistics, adjusted by height, weight and strength.
+- **IBJJF points**: takedown 2, sweep 2, knee on belly 2, guard pass 3, mount 4, back control 4.
+- **Coach**: after every decision it explains whether it was the best option and why (success rate, risk, value of the
+  resulting position, computed with value iteration); when the opponent scores, it explains how to defend.
+  Lessons are summarized at the end of each match.
+- **Editable fighters**: name, color (red and green by default), height, weight and strength.
+- Modes: vs. computer (3 levels), two players, or watch computer vs. computer. Technique library with descriptions,
+  "why it works", defenses, sources and a button to watch each animation.
 
-- **11 posiciones** (de pie, guardia cerrada, guardia abierta, media guardia, cien kilos, rodilla en el estómago,
-  montada, espalda, tortuga, control frontal, ashi garami) y **68 técnicas** con su pose y animación en 3D.
-- **Tasas de éxito** basadas en estudios y estadísticas de torneos, ajustadas por altura, peso y fuerza.
-- **Puntos IBJJF**: derribo 2, raspado 2, rodilla en el estómago 2, pasaje 3, montada 4, espalda 4.
-- **Evaluación de cada decisión**: un cálculo de valor esperado (iteración de valor, como un ajedrez del jiu-jitsu)
-  dice si elegiste la mejor técnica y cuál era.
-- **Personajes editables**: nombre, color (rojo y verde por defecto), altura, peso y fuerza. Cambian el cuerpo en 3D
-  y las probabilidades.
-- Modos: contra la computadora (3 dificultades), dos jugadores, o mirar computadora contra computadora.
-- Biblioteca de técnicas con descripción, porcentaje, fuente y botón para ver la animación.
+## Sources for the statistics
 
-## Fuentes de las estadísticas
+- Williams et al. (2019), *Technique utilisation and efficiency in competitive Brazilian Jiu-Jitsu matches at white and
+  blue belts*, IJPAS 19(3). Guard pull 94%, scissor sweep 55%, back take 60%, X-guard sweep 63%, hip bump 38%.
+- The Grappling Conjecture, *The Year in No-Gi Grappling 2024*: 2,495 submission attempts (15% success); kneebar 27.2%,
+  rear naked choke 25.7%, anaconda 22.7%, D'Arce 22.5%, inside heel hook 21.2%; sweeps 36%, takedowns 31%, passes 24%.
+- IBJJF, *2023 World Championships submission breakdown*: 44.7% of submissions were chokes from the back, 21.3% armbars.
+- BJJ Heroes, IBJJF World Championship statistics 2014-2022.
 
-- Williams y otros (2019), *Technique utilisation and efficiency in competitive Brazilian Jiu-Jitsu matches at white
-  and blue belts*, IJPAS 19(3). Tirar a la guardia 94 %, tijera 55 %, toma de espalda 60 %, guardia X 63 %, cadera 38 %.
-- The Grappling Conjecture, *The Year in No-Gi Grappling 2024*: 2.495 intentos de sumisión (15 % de éxito);
-  kneebar 27,2 %, mata-león 25,7 %, anaconda 22,7 %, D'Arce 22,5 %, talón interno 21,2 %; raspados 36 %,
-  derribos 31 %, pasajes 24 % (flotante 46,4 %).
-- IBJJF, *2023 World Championships submission breakdown*: 44,7 % de las sumisiones fueron estrangulaciones por la
-  espalda y 21,3 % llaves de brazo.
-- BJJ Heroes, estadísticas de los Mundiales IBJJF 2014-2022.
+Where no published data exists the rate is an estimate calibrated with those averages (each technique says so).
 
-Donde no hay datos publicados, la tasa es una estimación calibrada con esos promedios (lo dice en cada técnica).
+## Code
 
-## Código
+No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offline.
 
-Sin compilación: `index.html` + `js/`. Three.js r147 va incluido para que funcione sin conexión.
+- `js/datos.js`: positions, techniques, rates, tips, defenses and sources (add a technique with one `T(...)` line).
+- `js/cuerpo.js`: skeleton, inverse kinematics, joint limits, pose blending.
+- `js/fisica.js`: inertia (springs) and collisions.
+- `js/poses.js`, `js/subs.js`: poses for each position, submission and keyframe.
+- `js/juego.js`: scene, match logic, best-move calculation, coach and UI.
 
-- `js/datos.js`: posiciones, técnicas, tasas y fuentes (para agregar técnicas, sumar una línea `T(...)`).
-- `js/cuerpo.js`: esqueleto, cinemática inversa de dos huesos y mezcla de poses.
-- `js/poses.js` y `js/subs.js`: las poses de cada posición y sumisión.
-- `js/juego.js`: escena, combate, cálculo de la mejor jugada e interfaz.
-
-Para ver una pose sola: `index.html?vista=gc&top=0&cam=2,1.5,2`.
+View a single pose: `index.html?vista=gc&top=0&cam=2,1.5,2` · a transition: `&a=montada&top2=1&k=0.5`.

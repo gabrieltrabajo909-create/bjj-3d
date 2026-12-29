@@ -36,7 +36,7 @@ chmod +x "$LANZADOR"
 ENTRADA="[Desktop Entry]
 Type=Application
 Name=Jiu-Jitsu 3D
-Comment=Juego de jiu-jitsu en 3D: elegí el mejor movimiento en cada posición
+Comment=3D jiu-jitsu game: learn the best move in every position
 Exec=$LANZADOR
 Icon=$DIR/icon-512.png
 Terminal=false

@@ -159,3 +159,47 @@ Object.assign(POSES, {
     T: { pd: { f: 'w', p: [0, .35, -.62], polo: [0, .8, .3] }, col: [25, 0, 0] },
   }),
 });
+
+// ---- Cuadros intermedios (keyframes) de algunas técnicas ----
+// En las posiciones neutras, A es el que ataca.
+Object.assign(POSES, {
+  // Doble / simple: cambio de nivel, rodilla al piso y abrazar los muslos
+  k_tiro: {
+    A: {
+      raiz: { p: [0, .55, -.2], r: [45, 0, 0] }, col: [20, 0, 0], cue: [-35, 0, 0],
+      pi: { f: 'suelo', p: [.18, .06, .3], polo: [0, 0, 1] }, pd: { f: 'suelo', p: [-.18, .05, -.45], polo: [0, -.6, 1] },
+      mi: { f: 'o:pelvis', p: [-.14, -.3, -.08] }, md: { f: 'o:pelvis', p: [.14, -.3, -.08] },
+    },
+    B: {
+      raiz: { p: [0, .88, .25], r: [-8, 180, 0] }, col: [-5, 0, 0], cue: [10, 0, 0],
+      pi: { f: 'suelo', p: [.17, .08, 0] }, pd: { f: 'suelo', p: [-.17, .08, -.1] },
+      mi: { f: 'o:pecho', p: [-.1, .1, -.15] }, md: { f: 'o:pecho', p: [.1, .1, -.15] },
+    },
+  },
+  // O-soto-gari: pecho contra pecho y la pierna derecha barre la pierna del rival
+  k_osoto: {
+    A: {
+      raiz: { p: [.12, .88, -.12], r: [12, 0, 0] }, col: [15, 0, 0], cue: [-10, 0, 0],
+      pi: { f: 'suelo', p: [.15, .08, .05] }, pd: { f: 'o:pelvis', p: [-.12, -.4, -.2], polo: [0, 0, 1] },
+      mi: { f: 'o:pecho', p: [-.2, 0, .1] }, md: { f: 'o:cabeza', p: [0, -.15, .06] },
+    },
+    B: {
+      raiz: { p: [0, .84, .3], r: [-25, 180, 0] }, col: [-10, 0, 0], cue: [15, 0, 0],
+      pi: { f: 'suelo', p: [.17, .08, .1] }, pd: { f: 'suelo', p: [-.15, .28, .2] },
+      mi: { f: 'pecho', p: [.35, .1, .05] }, md: { f: 'o:pecho', p: [.1, .1, .1] },
+    },
+  },
+  // Toreando: de pie al costado, empujando las rodillas del rival hacia un lado
+  k_toreando: {
+    B: {
+      raiz: { p: [0, .11, 0], r: [-90, 0, 0] }, col: [15, -15, 0], cue: [20, 0, 0],
+      pi: { f: 'pelvis', p: [-.12, -.55, .12], polo: [-1, 0, .5] }, pd: { f: 'pelvis', p: [-.32, -.5, .1], polo: [-1, 0, .5] },
+      mi: { f: 'o:pecho', p: [0, -.2, .25] }, md: { f: 'pecho', p: [-.2, -.1, .15] },
+    },
+    T: {
+      raiz: { p: [.4, .82, .55], r: [30, -130, 0] }, col: [20, 0, 0], cue: [-20, 0, 0],
+      pi: { f: 'suelo', p: [.2, .08, .1] }, pd: { f: 'suelo', p: [-.2, .08, -.2] },
+      mi: { f: 'o:pelvis', p: [-.2, -.3, .35] }, md: { f: 'o:pelvis', p: [-.06, -.33, .38] },
+    },
+  },
+});

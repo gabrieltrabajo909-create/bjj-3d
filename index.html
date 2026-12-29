@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -43,7 +43,7 @@
   .op.pista { outline: 2px solid var(--acento); }
   .barrita { grid-column: 1 / -1; height: 4px; background: #1b2747; border-radius: 3px; overflow: hidden; }
   .barrita i { display: block; height: 100%; background: linear-gradient(90deg, #e76f51, #ffb703, #52b788); }
-  #log { border-top: 1px solid var(--borde); max-height: 32%; overflow-y: auto; padding: 8px 12px; font-size: 13px; }
+  #log { border-top: 1px solid var(--borde); max-height: 45%; overflow-y: auto; padding: 8px 12px; font-size: 13px; }
   #log div { margin-bottom: 6px; }
   #log .bien { color: #8be0a4; } #log .mal { color: #ff9b85; } #log .eval { color: var(--acento); }
 
@@ -89,21 +89,21 @@
 <div id="escena"></div>
 
 <div id="barra">
-  <button id="bNuevo">Nuevo combate</button>
-  <button id="bPersonajes">Personajes</button>
-  <button id="bTecnicas">Técnicas</button>
-  <button id="bAjustes">Ajustes</button>
-  <button id="bAyuda">Cómo jugar</button>
+  <button id="bNuevo">New match</button>
+  <button id="bPersonajes">Fighters</button>
+  <button id="bTecnicas">Techniques</button>
+  <button id="bAjustes">Settings</button>
+  <button id="bAyuda">How to play</button>
 </div>
 
 <div id="marcador">
-  <div class="lado"><div class="nom"><span class="punto" id="c0"></span><span id="n0">Rojo</span></div><div class="pts" id="p0">0</div></div>
-  <div id="centro"><div class="pos" id="posNombre">De pie</div><div class="turno" id="turnoTxt">Turno 1</div></div>
-  <div class="lado"><div class="nom"><span class="punto" id="c1"></span><span id="n1">Verde</span></div><div class="pts" id="p1">0</div></div>
+  <div class="lado"><div class="nom"><span class="punto" id="c0"></span><span id="n0">Red</span></div><div class="pts" id="p0">0</div></div>
+  <div id="centro"><div class="pos" id="posNombre">Standing</div><div class="turno" id="turnoTxt">Turn 1</div></div>
+  <div class="lado"><div class="nom"><span class="punto" id="c1"></span><span id="n1">Green</span></div><div class="pts" id="p1">0</div></div>
 </div>
 
 <div id="panel">
-  <header><h2 id="panelTitulo">Elegí tu movimiento</h2><p id="panelSub"></p></header>
+  <header><h2 id="panelTitulo">Choose your move</h2><p id="panelSub"></p></header>
   <div id="opciones"></div>
   <div id="log"></div>
 </div>
@@ -112,67 +112,69 @@
 
 <!-- Personajes -->
 <div class="modal" id="mPersonajes"><div class="caja">
-  <h2>Personajes</h2>
+  <h2>Fighters</h2>
   <div class="dos" id="fichas"></div>
-  <p class="peq">La altura alarga brazos y piernas (ayuda en triángulos, llaves de brazo y guardia). El peso ayuda a presionar desde arriba y a resistir raspados. La fuerza ayuda en derribos, kimuras y americanas.</p>
-  <div class="fila"><button id="bPersOk" class="primario">Listo</button></div>
+  <p class="peq">Height makes arms and legs longer (helps triangles, armbars and guard play). Weight helps pressure from the top and resist sweeps. Strength helps takedowns, kimuras and americanas.</p>
+  <div class="fila"><button id="bPersOk" class="primario">Done</button></div>
 </div></div>
 
 <!-- Técnicas -->
 <div class="modal" id="mTecnicas"><div class="caja">
-  <h2>Biblioteca de técnicas</h2>
+  <h2>Technique library</h2>
   <div id="filtro"><select id="selPos"></select> <span class="peq" id="cuentaTec"></span></div>
-  <table><thead><tr><th>Técnica</th><th>Desde</th><th>Resultado</th><th class="num">Éxito</th><th class="num">Pts</th><th></th></tr></thead><tbody id="tablaTec"></tbody></table>
-  <h3>Fuentes de las estadísticas</h3>
+  <table><thead><tr><th>Technique</th><th>From</th><th>Result</th><th class="num">Success</th><th class="num">Pts</th><th></th></tr></thead><tbody id="tablaTec"></tbody></table>
+  <h3>Sources for the statistics</h3>
   <div id="fuentes" class="peq"></div>
-  <div class="fila"><button id="bTecOk" class="primario">Cerrar</button></div>
+  <div class="fila"><button id="bTecOk" class="primario">Close</button></div>
 </div></div>
 
 <!-- Ajustes -->
 <div class="modal" id="mAjustes"><div class="caja">
-  <h2>Ajustes</h2>
+  <h2>Settings</h2>
   <div class="ajustes">
-    <label for="aModo">Modo</label>
-    <select id="aModo"><option value="cpu">Contra la computadora</option><option value="2j">Dos jugadores (mismo equipo)</option><option value="demo">Mirar: computadora contra computadora</option></select>
-    <label for="aDif">Dificultad</label>
-    <select id="aDif"><option value="facil">Fácil</option><option value="medio" selected>Medio</option><option value="dificil">Difícil (siempre la mejor)</option></select>
-    <label for="aTurnos">Duración</label>
-    <select id="aTurnos"><option value="12">12 turnos (corto)</option><option value="20" selected>20 turnos (≈ 5 minutos)</option><option value="30">30 turnos (largo)</option></select>
-    <label for="aPct">Mostrar % de éxito</label>
-    <select id="aPct"><option value="1" selected>Sí</option><option value="0">No (más difícil)</option></select>
-    <label for="aPista">Pista (marcar la mejor)</label>
-    <select id="aPista"><option value="0" selected>No</option><option value="1">Sí</option></select>
-    <label for="aVel">Velocidad de animación</label>
-    <select id="aVel"><option value="0.7">Lenta</option><option value="1" selected>Normal</option><option value="1.6">Rápida</option></select>
-    <label for="aCalidad">Gráficos</label>
-    <select id="aCalidad"><option value="alta">Alta (sombras)</option><option value="baja">Liviana (Raspberry Pi vieja)</option></select>
+    <label for="aModo">Mode</label>
+    <select id="aModo"><option value="cpu">You vs. the computer</option><option value="2j">Two players (same device)</option><option value="demo">Watch: computer vs. computer</option></select>
+    <label for="aDif">Difficulty</label>
+    <select id="aDif"><option value="facil">Easy</option><option value="medio" selected>Medium</option><option value="dificil">Hard (always the best move)</option></select>
+    <label for="aTurnos">Match length</label>
+    <select id="aTurnos"><option value="12">12 turns (short)</option><option value="20" selected>20 turns (≈ 5 minutes)</option><option value="30">30 turns (long)</option></select>
+    <label for="aPct">Show success %</label>
+    <select id="aPct"><option value="1" selected>Yes</option><option value="0">No (harder)</option></select>
+    <label for="aPista">Hints (highlight the best)</label>
+    <select id="aPista"><option value="0" selected>No</option><option value="1">Yes</option></select>
+    <label for="aVel">Animation speed</label>
+    <select id="aVel"><option value="0.7">Slow</option><option value="1" selected>Normal</option><option value="1.6">Fast</option></select>
+    <label for="aCalidad">Graphics</label>
+    <select id="aCalidad"><option value="alta">High (shadows)</option><option value="baja">Light (older devices)</option></select>
   </div>
-  <div class="fila"><button id="bAjOk" class="primario">Listo</button></div>
+  <div class="fila"><button id="bAjOk" class="primario">Done</button></div>
 </div></div>
 
 <!-- Ayuda -->
 <div class="modal" id="mAyuda"><div class="caja">
-  <h2>Cómo jugar</h2>
-  <p>Es un combate de jiu-jitsu por turnos. En cada turno, el luchador que ataca elige <b>una técnica</b> de las que se pueden hacer desde la posición actual. Cada técnica tiene una <b>probabilidad de éxito</b> basada en estadísticas de competencia y ajustada por la altura, el peso y la fuerza de los dos luchadores.</p>
-  <p>Si sale bien, pasás a la nueva posición y sumás los puntos del reglamento IBJJF (derribo 2, raspado 2, rodilla en el estómago 2, pasaje 3, montada 4, espalda 4). Si falla, te quedás donde estabas o el rival aprovecha. Una <b>sumisión</b> exitosa gana el combate al instante. Si se acaban los turnos, gana quien tenga más puntos.</p>
-  <p>El objetivo es aprender <b>cuál es el mejor movimiento en cada posición</b>. Después de cada elección, el juego te dice si fue la mejor opción según un cálculo de valor esperado que mira varios movimientos hacia adelante (como un ajedrez del jiu-jitsu).</p>
-  <h3>Controles</h3>
-  <p>Arrastrá con el mouse o el dedo para girar la cámara, rueda o pellizco para acercar. Tocá una técnica para hacerla.</p>
-  <p class="peq">Las tasas de éxito son orientativas: vienen de estudios y estadísticas de torneos (ver Técnicas → Fuentes) y de estimaciones propias donde no hay datos.</p>
-  <div class="fila"><button id="bAyOk" class="primario">Entendido</button></div>
+  <h2>How to play</h2>
+  <p>A turn-based jiu-jitsu match. You control <b>Red</b>; the computer controls <b>Green</b>. Every match starts <b>standing</b> and progresses through positions until someone gets the <b>submission</b>.</p>
+  <p>On each turn, the attacking fighter picks <b>one technique</b> available from the current position. Each technique has a <b>success rate</b> based on competition statistics, adjusted for both fighters' height, weight and strength.</p>
+  <p>If it works you move to the new position and score IBJJF points (takedown 2, sweep 2, knee on belly 2, guard pass 3, mount 4, back control 4). If it fails, you stay where you were or your opponent capitalizes. A successful <b>submission</b> wins instantly. When the turns run out, the fighter with more points wins.</p>
+  <p>The goal is to learn <b>the best move in each position</b>. After every choice, the <b>coach</b> tells you whether it was the best option and <b>why</b> (success rate, risk, and how good the resulting position is), using an expected-value calculation that looks several moves ahead, like chess for jiu-jitsu. When the opponent scores on you, the coach explains how to defend it.</p>
+  <h3>Controls</h3>
+  <p>Drag with the mouse or a finger to rotate the camera; scroll or pinch to zoom. Tap a technique to perform it.</p>
+  <p class="peq">Success rates are a guide: they come from studies and tournament statistics (see Techniques → Sources) and from estimates where no data exists.</p>
+  <div class="fila"><button id="bAyOk" class="primario">Got it</button></div>
 </div></div>
 
 <!-- Fin -->
 <div class="modal" id="mFin"><div class="caja">
-  <h2 id="finTitulo">Fin del combate</h2>
+  <h2 id="finTitulo">Match over</h2>
   <div id="finTexto"></div>
-  <div class="fila"><button id="bVerTec">Ver técnicas</button><button id="bOtra" class="primario">Otro combate</button></div>
+  <div class="fila"><button id="bVerTec">Technique library</button><button id="bOtra" class="primario">Rematch</button></div>
 </div></div>
 
 <script src="js/three.min.js"></script>
 <script src="js/OrbitControls.js"></script>
 <script src="js/datos.js"></script>
 <script src="js/cuerpo.js"></script>
+<script src="js/fisica.js"></script>
 <script src="js/poses.js"></script>
 <script src="js/subs.js"></script>
 <script src="js/juego.js"></script>
