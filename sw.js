@@ -1,6 +1,6 @@
 // Primero intenta traer la última versión; sin conexión usa la copia guardada.
-const CACHE = 'bjj-3d-v3';
-const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'js/three.min.js', 'js/OrbitControls.js', 'js/GLTFLoader.js', 'js/SkeletonUtils.js', 'modelos/xbot.js', 'js/iconos.js', 'js/datos.js', 'js/cuerpo.js', 'js/fisica.js', 'js/poses.js', 'js/subs.js', 'js/juego.js'];
+const CACHE = 'bjj-3d-v4';
+const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'js/three.min.js', 'js/OrbitControls.js', 'js/GLTFLoader.js', 'js/SkeletonUtils.js', 'modelos/xbot.js', 'modelos/mujoco-wasm.js', 'js/mujoco.js', 'js/simulador.js', 'js/iconos.js', 'js/datos.js', 'js/cuerpo.js', 'js/fisica.js', 'js/poses.js', 'js/subs.js', 'js/juego.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

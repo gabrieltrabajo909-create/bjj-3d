@@ -21,10 +21,13 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
   a symbol for every technique type, and the coach's notes with a Continue button. Menu and match history behind icons.
 - **11 positions** (standing, closed guard, open guard, half guard, side control, knee on belly, mount, back control,
   turtle, front headlock, ashi garami) and **68 techniques**, each with its own 3D pose and animation.
-- **Body motion engine**: two-bone inverse kinematics with real joint limits (elbow and knee flexion, hip
-  flexion/extension/abduction cone, knees can't point backwards, spine and neck range of motion), damped-spring
-  inertia (heavier fighters move their trunk more slowly), collisions with the mat and between the two bodies,
-  and automatic alignment so transitions (sweeps, takedowns) flow across the mat without bodies crossing.
+- **Real physics (MuJoCo)**: both bodies are simulated by [MuJoCo](https://mujoco.org), Google DeepMind's rigid-body
+  engine, compiled to WebAssembly. 39 degrees of freedom per fighter, real segment masses (de Leva 1996), the normal
+  adult range of motion in every joint (including ankles, neck and forearm rotation), muscles with limited torque, and
+  collisions of every segment with the mat, the opponent and the fighter's own body. The technique is only what the
+  fighter *tries* to do; the simulator decides what the bodies actually do. Fighters being thrown lose control and fall.
+- **How each technique moves was searched, not hand-drawn**: every way of travelling (which shoulder to roll over,
+  tucking the knees, rolling as a pair...) was simulated from several starts and the best one is stored.
 - **Success rates** from studies and tournament statistics, adjusted by height, weight and strength.
 - **IBJJF points**: takedown 2, sweep 2, knee on belly 2, guard pass 3, mount 4, back control 4.
 - **Coach**: after every decision it explains whether it was the best option and why (success rate, risk, value of the
@@ -53,7 +56,9 @@ No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offlin
 - `js/cuerpo.js`: loads the rigged model, inverse kinematics, joint limits, drives the bones, pose blending.
 - `js/iconos.js`: SVG icons for buttons and technique types.
 - `modelos/xbot.js`: the X Bot model (glTF, base64 so it also loads from `file://`).
-- `js/fisica.js`: inertia (springs) and collisions.
+- `js/simulador.js`: the two simulated bodies (MuJoCo model, joint ranges, masses, muscles).
+- `js/mujoco.js`, `modelos/mujoco-wasm.js`: official MuJoCo 4.2.0 build (gzip + base64, loads from `file://`).
+- `js/fisica.js`: cleans up the intended pose before the simulator tries it.
 - `js/poses.js`, `js/subs.js`: poses for each position, submission and keyframe.
 - `js/juego.js`: scene, match logic, best-move calculation, coach and UI.
 
@@ -63,3 +68,9 @@ View a single pose: `index.html?vista=gc&top=0&cam=2,1.5,2` · a transition: `&a
 
 3D character: "X Bot" from Mixamo (Adobe), as distributed with the three.js examples (`examples/models/gltf/Xbot.glb`).
 Three.js, GLTFLoader, SkeletonUtils and OrbitControls © three.js authors (MIT).
+MuJoCo © Google DeepMind (Apache 2.0).
+
+## Physics tests
+
+`index.html?lote=1` simulates every technique, `?cadena=200` plays 200 techniques in a row without resetting, `?busca=1` searches
+the best way to move for each technique. Results (overlap in cm, degrees past the joint range, distance to the goal) go to the console.

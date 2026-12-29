@@ -75,6 +75,9 @@ class Luchador {
     for (const n of ['Spine', 'Spine1']) B[n].scale.set(gT, 1, gT);
     B.Spine2.scale.set(gH / gT, 1, 1);
     for (const n of ['Neck', 'LeftShoulder', 'RightShoulder']) B[n].scale.set(1 / gH, 1, 1 / gT);
+    // Bone positions in T-pose, used to build the simulated body
+    m.updateMatrixWorld(true);
+    this.bind = {}; for (const n in B) this.bind[n] = wp(B[n]);
     // Hands closed in a grip (fingers curled toward the palm)
     for (const [lado, sg] of [['Left', -1], ['Right', 1]]) {
       for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const k of [1, 2, 3]) {
@@ -306,6 +309,20 @@ function enMarco(m, p, escalar = true) {
   return V3(p[0] * k, p[1] * k, p[2] * k).applyQuaternion(m.q).add(m.p);
 }
 
+// Kneeling leg: { f: 'rodilla', ab, pie }. The knee and the shin rest on the mat; ab = how far the knee
+// opens outward (degrees), pie = how much the foot turns inward behind the knee.
+function arrodillar(e, k, o, L, M) {
+  const sx = k === 'pi' ? 1 : -1, s = L.s;
+  const cad = e.p.clone().add(V3(sx * L.L.cadera, -.03 * s, 0).applyQuaternion(e.q));
+  const giro = g => V3(0, 0, 1).applyAxisAngle(ARRIBA, sx * g * DEG).applyQuaternion(M.suelo.q);
+  const baja = Math.min(L.L.muslo, Math.max(0, cad.y - .06 * s));
+  const rod = cad.clone().addScaledVector(giro(o.ab || 0), Math.sqrt(L.L.muslo ** 2 - baja ** 2));
+  rod.y = cad.y - baja;
+  e.obj[k] = rod.clone().addScaledVector(giro(o.pie || 0), -L.L.tibia);
+  e.obj[k].y = .05 * s;
+  e.polo[k] = rod.sub(cad.clone().add(e.obj[k]).multiplyScalar(.5)).normalize();
+}
+
 // Resuelve una pose para dos luchadores. asign = { T: luchadorA, B: luchadorB } (o A/B).
 function resolverPose(pose, asign) {
   const roles = Object.keys(asign);
@@ -335,6 +352,7 @@ function resolverPose(pose, asign) {
     const sp = pose[rol], L = asign[rol], e = est.get(rol), otro = roles.find(x => x !== rol);
     for (const k of ['mi', 'md', 'pi', 'pd']) {
       const o = sp[k] || OBJ_DEF[k];
+      if (o.f === 'rodilla') { arrodillar(e, k, o, L, M.get(rol)); continue; }
       const m = marcoDe(o.f, M.get(rol), M.get(otro), L, asign[otro]);
       e.obj[k] = enMarco(m, o.p);
       const polo = o.polo || POLO_DEF[k];
@@ -354,16 +372,35 @@ function copiarEst(e) {
 }
 
 // Mezcla dos estados resueltos. arco: cuánto se levantan manos y pies en el medio del movimiento.
-function mezclar(a, b, t, arco = .12) {
+// op: how the body travels. recoge = tuck the knees when turning, lado = shoulder it rolls over (1 left, -1 right).
+function mezclar(a, b, t, arco = .12, op = { recoge: 1, lado: 1 }) {
   const s = t * t * (3 - 2 * t);
   const bump = Math.sin(Math.PI * s);
   const o = { p: a.p.clone().lerp(b.p, s), q: a.q.clone().slerp(b.q, s), col: [], cue: [], obj: {}, polo: {} };
   o.p.y += bump * arco * .5;
   for (let i = 0; i < 3; i++) { o.col[i] = a.col[i] + (b.col[i] - a.col[i]) * s; o.cue[i] = a.cue[i] + (b.cue[i] - a.cue[i]) * s; }
+  const ang = a.q.angleTo(b.q) / DEG;
+  if (ang > 125) {   // turning over: go through lying on one side, rolling over the shoulder
+    const lado = op.lado;
+    const m = a.q.clone().slerp(b.q, .5), g = a.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(ARRIBA, lado * Math.PI / 2));
+    const med = m.slerp(g, .7);
+    o.q = s < .5 ? a.q.clone().slerp(med, s * 2) : med.slerp(b.q, s * 2 - 1);
+  }
+  // When the body turns a lot, the limbs travel WITH the body, and the knees tuck toward the chest on the way
+  const w = op.recoge * Math.max(0, Math.min(1, (ang - 40) / 45)), ia = a.q.clone().invert(), ib = b.q.clone().invert();
   for (const k in a.obj) {
     o.obj[k] = a.obj[k].clone().lerp(b.obj[k], s);
     o.obj[k].y += bump * arco;
     o.polo[k] = a.polo[k].clone().lerp(b.polo[k], s).normalize();
+    if (w > 0) {
+      const la = a.obj[k].clone().sub(a.p).applyQuaternion(ia), lb = b.obj[k].clone().sub(b.p).applyQuaternion(ib);
+      const l = la.lerp(lb, s), sx = k[1] === 'i' ? 1 : -1;
+      if (k[0] === 'p') l.lerp(V3(sx * .2, -.38, .36), bump * .75);
+      o.obj[k].lerp(l.applyQuaternion(o.q).add(o.p), w);
+      const pa = a.polo[k].clone().applyQuaternion(ia), pb = b.polo[k].clone().applyQuaternion(ib);
+      const p = pa.lerp(pb, s); if (k[0] === 'p') p.lerp(V3(sx * .35, .3, 1).normalize(), bump * .75);
+      o.polo[k].lerp(p.applyQuaternion(o.q), w).normalize();
+    }
   }
   return o;
 }

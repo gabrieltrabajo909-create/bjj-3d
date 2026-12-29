@@ -5,24 +5,28 @@ Object.assign(POSES, {
   // ---- Desde la guardia cerrada (ataca B) ----
   sub_triangulo: derivar('gc', {
     B: {
-      raiz: { p: [0, .16, 0], r: [-80, 0, 0] }, col: [32, 0, 0], cue: [30, 0, 0],
-      pi: { f: 'o:cabeza', p: [-.13, -.12, -.1], polo: [.9, 0, .4] }, pd: { f: 'o:cabeza', p: [.14, -.2, -.06], polo: [-.7, 0, .7] },
-      mi: { f: 'o:cabeza', p: [0, .06, -.1] }, md: { f: 'o:pecho', p: [.17, -.1, .05] },
+      raiz: { p: [0, .19, 0], r: [-78, 0, 0] }, col: [30, 0, 0], cue: [30, 0, 0],
+      // Figure four: right shin across the back of the neck, its ankle in the crook of the left knee
+      pi: { f: 'w', p: [.2, .4, .58], polo: [.4, -.2, 1] }, pd: { f: 'w', p: [.22, .62, .22], polo: [-.7, .2, 1] },
+      mi: { f: 'o:cabeza', p: [-.06, .1, -.08] }, md: { f: 'o:cabeza', p: [.06, .1, -.08] },
     },
     T: {
-      raiz: { p: [0, .36, .38], r: [55, 180, 0] }, col: [30, 0, 0], cue: [40, 0, 0],
-      mi: { f: 'o:pelvis', p: [-.1, .1, .15] }, md: { f: 'o:pecho', p: [.12, .1, .14] },
+      raiz: { p: [0, .44, .58], r: [74, 180, 0] }, col: [22, 0, 0], cue: [20, 0, 0],
+      pi: { f: 'rodilla', ab: 22, pie: 0 }, pd: { f: 'rodilla', ab: 22, pie: 0 },
+      mi: { f: 'w', p: [-.34, .05, .1], polo: [1, 0, -.3] }, md: { f: 'w', p: [-.08, .3, -.3], polo: [-.6, 0, .6] },
     },
   }),
   sub_armbar_gc: derivar('gc', {
+    // Hips under the shoulder, body perpendicular, legs over the neck and the back, arm straight along the chest
     B: {
-      raiz: { p: [0, .11, .05], r: [-90, 0, 40] }, col: [15, 0, 0], cue: [25, 0, 0],
-      pi: { f: 'o:pecho', p: [-.28, .18, .1], polo: [.4, 0, 1] }, pd: { f: 'o:pecho', p: [.18, -.05, -.16], polo: [-.6, 0, .8] },
-      mi: { f: 'pecho', p: [.05, .06, .2] }, md: { f: 'pecho', p: [-.04, .12, .2] },
+      raiz: { p: [.36, .24, .07], r: [-104, -90, 0] }, col: [24, 0, 0], cue: [20, 0, 0],
+      pi: { f: 'w', p: [-.12, .74, .26], polo: [.2, .2, 1] }, pd: { f: 'w', p: [-.12, .8, -.04], polo: [-.2, .2, 1] },
+      mi: { f: 'w', p: [.69, .38, .1] }, md: { f: 'w', p: [.64, .4, .03] },
     },
     T: {
-      raiz: { p: [0, .4, .36], r: [50, 180, 0] }, col: [20, 0, 0], cue: [25, 0, 0],
-      md: { f: 'o:pecho', p: [0, .08, .16], polo: [-1, -.2, 0] },
+      raiz: { p: [0, .46, .5], r: [60, 180, 0] }, col: [14, 0, 0], cue: [15, 0, 0],
+      pi: { f: 'rodilla', ab: 22, pie: 0 }, pd: { f: 'rodilla', ab: 22, pie: 0 },
+      mi: { f: 'w', p: [-.3, .05, -.1], polo: [1, 0, -.3] }, md: { f: 'w', p: [.78, .38, .06], polo: [0, -1, 0] },
     },
   }),
   sub_kimura_gc: derivar('gc', {
@@ -42,7 +46,8 @@ Object.assign(POSES, {
       mi: { f: 'o:pelvis', p: [0, .1, -.13] },
     },
     T: {
-      raiz: { p: [0, .38, .38], r: [58, 180, 0] }, col: [22, 0, 0], cue: [20, 0, 0],
+      raiz: { p: [0, .42, .5], r: [70, 180, 0] }, col: [22, 0, 0], cue: [20, 0, 0],
+      pi: { f: 'rodilla', ab: 20, pie: 0 }, pd: { f: 'rodilla', ab: 20, pie: 0 },
       md: { f: 'o:pelvis', p: [-.16, -.1, .13] }, mi: { f: 'suelo', p: [.2, .05, .35], polo: [.6, -.3, -.7] },
     },
   }),
@@ -74,7 +79,7 @@ Object.assign(POSES, {
 
   // ---- Montada (ataca T) ----
   sub_americana_mont: derivar('montada', {
-    T: { col: [30, 0, 0], mi: { f: 'o:pecho', p: [.3, .26, 0] }, md: { f: 'o:pecho', p: [.25, .12, .06] } },
+    T: { raiz: { p: [0, .38, -.1], r: [48, 180, 0] }, col: [38, 0, 0], cue: [-20, 0, 0], mi: { f: 'o:pecho', p: [.3, .26, 0] }, md: { f: 'o:pecho', p: [.25, .12, .06] } },
     B: { mi: { f: 'pecho', p: [.32, .25, -.06], polo: [1, -.2, 0] } },
   }),
   sub_cruzada_mont: derivar('montada', {
@@ -116,7 +121,7 @@ Object.assign(POSES, {
   sub_reloj: derivar('tortuga', {
     T: {
       raiz: { p: [.38, .34, .05], r: [78, -90, 0] }, col: [10, 0, 0],
-      pi: { f: 'suelo', p: [.25, .05, -.7], polo: [0, -.3, 1] }, pd: { f: 'suelo', p: [-.25, .05, -.6], polo: [0, -.3, 1] },
+      pi: { f: 'suelo', p: [.25, .07, -.8], polo: [0, 0, 1] }, pd: { f: 'suelo', p: [-.25, .07, -.78], polo: [0, 0, 1] },
       md: { f: 'o:cabeza', p: [0, -.1, .1] }, mi: { f: 'o:pecho', p: [.05, 0, -.15] },
     },
   }),
@@ -130,13 +135,13 @@ Object.assign(POSES, {
     },
     B: {
       raiz: { p: [0, .5, .22], r: [60, 180, 0] }, col: [35, 0, 0], cue: [30, 0, 0],
-      pi: { f: 'suelo', p: [.15, .05, -.4], polo: [0, -.5, 1] }, pd: { f: 'suelo', p: [-.15, .05, -.4], polo: [0, -.5, 1] },
+      pi: { f: 'rodilla', ab: 20, pie: 0 }, pd: { f: 'rodilla', ab: 20, pie: 0 },
       mi: { f: 'o:pelvis', p: [-.15, 0, .15] }, md: { f: 'o:pelvis', p: [.15, 0, .15] },
     },
   },
   sub_anaconda: derivar('frente', {
     T: {
-      raiz: { p: [.22, .45, -.32], r: [60, -30, 0] }, col: [30, 0, 0],
+      raiz: { p: [.42, .4, -.85], r: [68, -28, 0] }, col: [26, 0, 0], cue: [0, 0, 0],
       md: { f: 'o:cabeza', p: [-.05, -.12, .05] }, mi: { f: 'o:pecho', p: [-.15, .1, .1] },
     },
   }),
@@ -144,7 +149,7 @@ Object.assign(POSES, {
   // ---- Ashi garami (ataca B) ----
   sub_talon: derivar('ashi', {
     B: { col: [5, 25, 0], mi: { f: 'w', p: [.12, .26, -.37] }, md: { f: 'w', p: [.07, .3, -.42] } },
-    T: { col: [25, 0, 0], mi: { f: 'pecho', p: [.15, .25, .25] } },
+    T: { col: [15, 0, 0], cue: [-25, 0, 0] },
   }),
   sub_recto: derivar('ashi', {
     B: { col: [-12, 0, 0], cue: [-10, 0, 0], mi: { f: 'w', p: [.12, .24, -.36] }, md: { f: 'w', p: [.08, .28, -.4] } },
