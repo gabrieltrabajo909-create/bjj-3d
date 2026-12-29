@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jiu-Jitsu 3D</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --fondo: #0f1729; --panel: rgba(17, 25, 45, .92); --borde: #2b3a5c; --texto: #eef2f8; --tenue: #9aa8c2; --acento: #ffb703; --rojo: #d62828; --verde: #2a9d3f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto); font: 15px/1.4 system-ui, sans-serif; }
+  #escena { position: fixed; inset: 0; }
+  button { font: inherit; color: inherit; background: #22315a; border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  button:hover { background: #2c3f72; }
+  button.primario { background: var(--acento); color: #1a1a1a; border-color: var(--acento); font-weight: 700; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  #marcador { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; z-index: 5; }
+  .lado { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 12px; min-width: 120px; text-align: center; }
+  .lado .nom { font-size: 13px; color: var(--tenue); display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .lado .pts { font-size: 26px; font-weight: 800; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #centro { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 12px; text-align: center; min-width: 150px; }
+  #centro .pos { font-weight: 700; }
+  #centro .turno { font-size: 12px; color: var(--tenue); }
+
+  #barra { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
+  #barra button { padding: 6px 10px; font-size: 13px; }
+
+  #panel { position: fixed; right: 8px; top: 84px; bottom: 8px; width: min(380px, 42vw); background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; display: flex; flex-direction: column; z-index: 5; }
+  #panel header { padding: 10px 12px 6px; border-bottom: 1px solid var(--borde); }
+  #panel header h2 { margin: 0; font-size: 16px; }
+  #panel header p { margin: 2px 0 0; color: var(--tenue); font-size: 13px; }
+  #opciones { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .op { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; }
+  .op .n { font-weight: 650; }
+  .op .tipo { font-size: 12px; color: var(--tenue); }
+  .op .pct { font-weight: 800; font-size: 17px; text-align: right; }
+  .op .info { grid-column: 1 / -1; font-size: 12px; color: var(--tenue); }
+  .op.pista { outline: 2px solid var(--acento); }
+  .barrita { grid-column: 1 / -1; height: 4px; background: #1b2747; border-radius: 3px; overflow: hidden; }
+  .barrita i { display: block; height: 100%; background: linear-gradient(90deg, #e76f51, #ffb703, #52b788); }
+  #log { border-top: 1px solid var(--borde); max-height: 32%; overflow-y: auto; padding: 8px 12px; font-size: 13px; }
+  #log div { margin-bottom: 6px; }
+  #log .bien { color: #8be0a4; } #log .mal { color: #ff9b85; } #log .eval { color: var(--acento); }
+
+  #mensaje { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 10px 18px; font-size: 18px; font-weight: 700; z-index: 7; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; }
+  #mensaje.ver { opacity: 1; }
+
+  .modal { position: fixed; inset: 0; background: rgba(5, 9, 20, .7); display: none; align-items: center; justify-content: center; z-index: 20; padding: 12px; }
+  .modal.ver { display: flex; }
+  .caja { background: #131d36; border: 1px solid var(--borde); border-radius: 16px; width: min(760px, 100%); max-height: 92vh; overflow-y: auto; padding: 16px 18px; }
+  .caja h2 { margin: 0 0 10px; }
+  .caja h3 { margin: 14px 0 6px; font-size: 15px; color: var(--acento); }
+  .fila { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ficha { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; }
+  .ficha label { display: block; font-size: 13px; color: var(--tenue); margin-top: 8px; }
+  .ficha input[type=range] { width: 100%; }
+  .ficha input[type=text] { width: 100%; background: #0d1528; border: 1px solid var(--borde); color: var(--texto); border-radius: 8px; padding: 6px 8px; font: inherit; }
+  .colores { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .colores button { width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+  .colores button.sel { border-color: #fff; }
+  .colores input[type=color] { width: 28px; height: 28px; padding: 0; border: none; background: none; }
+  select { background: #0d1528; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 6px; font: inherit; }
+  .ajustes { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #22304f; vertical-align: top; }
+  th { color: var(--tenue); font-weight: 600; position: sticky; top: 0; background: #131d36; }
+  td.num { text-align: right; white-space: nowrap; }
+  .peq { font-size: 12px; color: var(--tenue); }
+  #filtro { margin-bottom: 8px; }
+
+  @media (max-width: 760px) {
+    #panel { left: 8px; right: 8px; width: auto; top: auto; height: 46vh; bottom: max(8px, env(safe-area-inset-bottom)); }
+    #marcador { left: auto; right: 8px; transform: none; }
+    .lado { min-width: 0; padding: 4px 8px; } .lado .pts { font-size: 20px; }
+    #centro { display: none; }
+    .dos { grid-template-columns: 1fr; }
+    #mensaje { bottom: calc(46vh + 20px); }
+  }
+  body.vista #marcador, body.vista #barra, body.vista #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="escena"></div>
+
+<div id="barra">
+  <button id="bNuevo">Nuevo combate</button>
+  <button id="bPersonajes">Personajes</button>
+  <button id="bTecnicas">Técnicas</button>
+  <button id="bAjustes">Ajustes</button>
+  <button id="bAyuda">Cómo jugar</button>
+</div>
+
+<div id="marcador">
+  <div class="lado"><div class="nom"><span class="punto" id="c0"></span><span id="n0">Rojo</span></div><div class="pts" id="p0">0</div></div>
+  <div id="centro"><div class="pos" id="posNombre">De pie</div><div class="turno" id="turnoTxt">Turno 1</div></div>
+  <div class="lado"><div class="nom"><span class="punto" id="c1"></span><span id="n1">Verde</span></div><div class="pts" id="p1">0</div></div>
+</div>
+
+<div id="panel">
+  <header><h2 id="panelTitulo">Elegí tu movimiento</h2><p id="panelSub"></p></header>
+  <div id="opciones"></div>
+  <div id="log"></div>
+</div>
+
+<div id="mensaje"></div>
+
+<!-- Personajes -->
+<div class="modal" id="mPersonajes"><div class="caja">
+  <h2>Personajes</h2>
+  <div class="dos" id="fichas"></div>
+  <p class="peq">La altura alarga brazos y piernas (ayuda en triángulos, llaves de brazo y guardia). El peso ayuda a presionar desde arriba y a resistir raspados. La fuerza ayuda en derribos, kimuras y americanas.</p>
+  <div class="fila"><button id="bPersOk" class="primario">Listo</button></div>
+</div></div>
+
+<!-- Técnicas -->
+<div class="modal" id="mTecnicas"><div class="caja">
+  <h2>Biblioteca de técnicas</h2>
+  <div id="filtro"><select id="selPos"></select> <span class="peq" id="cuentaTec"></span></div>
+  <table><thead><tr><th>Técnica</th><th>Desde</th><th>Resultado</th><th class="num">Éxito</th><th class="num">Pts</th><th></th></tr></thead><tbody id="tablaTec"></tbody></table>
+  <h3>Fuentes de las estadísticas</h3>
+  <div id="fuentes" class="peq"></div>
+  <div class="fila"><button id="bTecOk" class="primario">Cerrar</button></div>
+</div></div>
+
+<!-- Ajustes -->
+<div class="modal" id="mAjustes"><div class="caja">
+  <h2>Ajustes</h2>
+  <div class="ajustes">
+    <label for="aModo">Modo</label>
+    <select id="aModo"><option value="cpu">Contra la computadora</option><option value="2j">Dos jugadores (mismo equipo)</option><option value="demo">Mirar: computadora contra computadora</option></select>
+    <label for="aDif">Dificultad</label>
+    <select id="aDif"><option value="facil">Fácil</option><option value="medio" selected>Medio</option><option value="dificil">Difícil (siempre la mejor)</option></select>
+    <label for="aTurnos">Duración</label>
+    <select id="aTurnos"><option value="12">12 turnos (corto)</option><option value="20" selected>20 turnos (≈ 5 minutos)</option><option value="30">30 turnos (largo)</option></select>
+    <label for="aPct">Mostrar % de éxito</label>
+    <select id="aPct"><option value="1" selected>Sí</option><option value="0">No (más difícil)</option></select>
+    <label for="aPista">Pista (marcar la mejor)</label>
+    <select id="aPista"><option value="0" selected>No</option><option value="1">Sí</option></select>
+    <label for="aVel">Velocidad de animación</label>
+    <select id="aVel"><option value="0.7">Lenta</option><option value="1" selected>Normal</option><option value="1.6">Rápida</option></select>
+    <label for="aCalidad">Gráficos</label>
+    <select id="aCalidad"><option value="alta">Alta (sombras)</option><option value="baja">Liviana (Raspberry Pi vieja)</option></select>
+  </div>
+  <div class="fila"><button id="bAjOk" class="primario">Listo</button></div>
+</div></div>
+
+<!-- Ayuda -->
+<div class="modal" id="mAyuda"><div class="caja">
+  <h2>Cómo jugar</h2>
+  <p>Es un combate de jiu-jitsu por turnos. En cada turno, el luchador que ataca elige <b>una técnica</b> de las que se pueden hacer desde la posición actual. Cada técnica tiene una <b>probabilidad de éxito</b> basada en estadísticas de competencia y ajustada por la altura, el peso y la fuerza de los dos luchadores.</p>
+  <p>Si sale bien, pasás a la nueva posición y sumás los puntos del reglamento IBJJF (derribo 2, raspado 2, rodilla en el estómago 2, pasaje 3, montada 4, espalda 4). Si falla, te quedás donde estabas o el rival aprovecha. Una <b>sumisión</b> exitosa gana el combate al instante. Si se acaban los turnos, gana quien tenga más puntos.</p>
+  <p>El objetivo es aprender <b>cuál es el mejor movimiento en cada posición</b>. Después de cada elección, el juego te dice si fue la mejor opción según un cálculo de valor esperado que mira varios movimientos hacia adelante (como un ajedrez del jiu-jitsu).</p>
+  <h3>Controles</h3>
+  <p>Arrastrá con el mouse o el dedo para girar la cámara, rueda o pellizco para acercar. Tocá una técnica para hacerla.</p>
+  <p class="peq">Las tasas de éxito son orientativas: vienen de estudios y estadísticas de torneos (ver Técnicas → Fuentes) y de estimaciones propias donde no hay datos.</p>
+  <div class="fila"><button id="bAyOk" class="primario">Entendido</button></div>
+</div></div>
+
+<!-- Fin -->
+<div class="modal" id="mFin"><div class="caja">
+  <h2 id="finTitulo">Fin del combate</h2>
+  <div id="finTexto"></div>
+  <div class="fila"><button id="bVerTec">Ver técnicas</button><button id="bOtra" class="primario">Otro combate</button></div>
+</div></div>
+
+<script src="js/three.min.js"></script>
+<script src="js/OrbitControls.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/cuerpo.js"></script>
+<script src="js/poses.js"></script>
+<script src="js/subs.js"></script>
+<script src="js/juego.js"></script>
+</body>
+</html>
