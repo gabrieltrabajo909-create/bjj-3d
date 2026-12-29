@@ -1,5 +1,6 @@
 // Escena 3D, animaciones y lógica del combate.
-(() => {
+cargarModelo().then(() => {
+document.body.classList.remove('cargando');
 const SLUG = 'bjj-3d';
 const guardar = (k, v) => { try { localStorage.setItem(SLUG + ':' + k, JSON.stringify(v)); } catch (e) {} };
 const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(SLUG + ':' + k) ?? 'null') ?? def; } catch (e) { return def; } };
@@ -17,6 +18,7 @@ for (const pj of personajes) pj.nombre = ({ Rojo: 'Red', Verde: 'Green' })[pj.no
 let ajustes = Object.assign({ modo: 'cpu', dif: 'medio', turnos: 20, pct: 1, pista: 0, vel: 1, calidad: 'alta' }, leer('ajustes', {}));
 const AUTO = params.has('auto');
 if (AUTO) Object.assign(ajustes, { modo: 'demo', vel: 8 });
+if (params.has('vel')) ajustes.vel = +params.get('vel');
 
 // ---------- Escena ----------
 const cont = $('escena');
@@ -32,6 +34,7 @@ escena.background = new THREE.Color('#0f1729');
 escena.fog = new THREE.Fog('#0f1729', 9, 18);
 const camara = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, .05, 50);
 camara.position.set(2.4, 1.9, 2.8);
+if (innerWidth < innerHeight) camara.position.multiplyScalar(1.25);
 const controles = new THREE.OrbitControls(camara, renderer.domElement);
 controles.enableDamping = true; controles.minDistance = 1.2; controles.maxDistance = 8; controles.maxPolarAngle = Math.PI * .49;
 controles.target.set(0, .4, 0);
@@ -64,7 +67,21 @@ const relleno = new THREE.DirectionalLight('#9fb8ff', .35); relleno.position.set
 
 const luch = [0, 1].map(i => new Luchador(escena, personajes[i]));
 
-addEventListener('resize', () => { camara.aspect = innerWidth / innerHeight; camara.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+function ajustarCamara() { camara.aspect = innerWidth / innerHeight; camara.fov = camara.aspect < 1 ? 62 : 45; camara.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', ajustarCamara); ajustarCamara();
+// Shift the image so the fighters are centred in the part of the screen the panel leaves free.
+let offX = 0, offY = 0;
+function encuadre() {
+  const pn = document.getElementById('panel');
+  let ox = 0, oy = 0;
+  if (pn && !document.body.classList.contains('vista')) {
+    const r = pn.getBoundingClientRect();
+    if (innerWidth <= 760) oy = innerHeight / 2 - (56 + r.top) / 2;
+    else ox = innerWidth / 2 - r.left / 2;
+  }
+  offX += (ox - offX) * .08; offY += (oy - offY) * .08;
+  camara.setViewOffset(innerWidth, innerHeight, offX, offY, innerWidth, innerHeight);
+}
 
 // ---------- Poses y animación ----------
 // top: índice del luchador que está arriba (o el "A" en posiciones neutras).
@@ -123,7 +140,8 @@ function animar(destino, dur = 1.2, arco = .12) {
 const esperar = ms => new Promise(r => setTimeout(r, AUTO ? 0 : ms / ajustes.vel));
 function intermedio(destino, k) { const d = alinear(destino, actual); return actual.map((e, i) => mezclar(e, d[i], k, 0)); }
 
-function bucle(ahora) {
+function bucle() {
+  const ahora = performance.now();
   const dt = Math.min(.05, (ahora - reloj) / 1000); reloj = ahora;
   if (tweens.length) {
     const tw = tweens[0];
@@ -153,6 +171,7 @@ function bucle(ahora) {
   centro.y = Math.max(.25, Math.min(1, centro.y * .8));
   controles.target.lerp(centro, .04);
   controles.update();
+  encuadre();
   renderer.render(escena, camara);
   requestAnimationFrame(bucle);
 }
@@ -243,12 +262,11 @@ function actualizarMarcador() {
     $('n' + i).textContent = personajes[i].nombre;
     $('c' + i).style.background = personajes[i].color;
     $('p' + i).textContent = estado.pts[i];
+    $('l' + i).classList.toggle('activo', !estado.fin && estado.activo === i);
   }
   const P = posActual();
-  let txt = P.nombre;
-  if (!P.neutral) txt += ' · ' + personajes[estado.top].nombre + ' on top';
-  $('posNombre').textContent = txt;
-  $('turnoTxt').textContent = `Turn ${Math.min(estado.turno + 1, ajustes.turnos)} of ${ajustes.turnos}`;
+  $('posNombre').textContent = P.nombre;
+  $('turnoTxt').textContent = `Turn ${Math.min(estado.turno + 1, ajustes.turnos)}/${ajustes.turnos}` + (P.neutral ? '' : ` · ${personajes[estado.top].nombre} on top`);
 }
 
 function descRol(i) {
@@ -263,10 +281,18 @@ function iniciarTurno() {
   actualizarMarcador();
   const i = estado.activo;
   const ops = opcionesPara(estado.pos, rolDe(i));
-  $('panelTitulo').textContent = humano(i) ? `${personajes[i].nombre}'s turn: choose your move` : `${personajes[i].nombre} is thinking…`;
-  $('panelTitulo').style.color = personajes[i].color === '#222222' ? '#ccc' : personajes[i].color;
-  $('panelSub').textContent = descRol(i) + '. ' + posActual().desc;
-  pintarOpciones(ops, i, humano(i));
+  const nom = personajes[i].nombre;
+  if (humano(i)) {
+    panelEstado('elegir', `<span class="punto" style="background:${personajes[i].color}"></span>`,
+      ajustes.modo === '2j' ? `${nom}: your move` : 'Your move');
+    $('panelSub').textContent = descRol(i) + '. ' + posActual().desc;
+    $('panelSub').classList.add('corto');
+    pintarOpciones(ops, i, true);
+    if (params.has('clic') && !iniciarTurno.probado) {   // test hook for screenshots: ?clic=index
+      iniciarTurno.probado = true;
+      setTimeout(() => { const b = document.querySelectorAll('#opciones .op')[+params.get('clic')]; if (b) b.click(); }, 300);
+    }
+  } else panelEstado('accion', '<span class="spin"></span>', `${nom} is thinking…`);
   if (!humano(i)) setTimeout(() => turnoCPU(i, ops), AUTO ? 0 : 1100 / ajustes.vel);
 }
 
@@ -283,23 +309,27 @@ function textoFallo(t, i) {
   return 'if it fails: ' + POSICIONES[r.pos].nombre + (POSICIONES[r.pos].neutral ? '' : (r.top === i ? ' (top)' : ' (bottom)'));
 }
 
+const colorPct = p => `hsl(${Math.round(Math.max(0, Math.min(1, (p - .1) / .7)) * 120)}, 70%, 52%)`;
 function pintarOpciones(ops, i, activo) {
   const cont = $('opciones'); cont.innerHTML = '';
   const qs = ops.map(t => qTecnica(t, i));
   const mejor = Math.max(...qs);
   ops.map((t, k) => ({ t, q: qs[k] })).sort((a, b) => probabilidad(b.t, i) - probabilidad(a.t, i)).forEach(({ t, q }) => {
     const p = probabilidad(t, i);
-    const b = document.createElement('button');
-    b.className = 'op' + (ajustes.pista && activo && Math.abs(q - mejor) < 1e-9 ? ' pista' : '');
-    b.disabled = !activo;
-    b.innerHTML = `<span class="n">${t.nombre}</span><span class="pct">${ajustes.pct ? Math.round(p * 100) + '%' : '?'}</span>
-      <span class="tipo">${t.tipo}${t.pts ? ' · +' + t.pts + ' pts' : ''}</span><span class="tipo">${FUENTES[t.src].corto}</span>
-      ${ajustes.pct ? `<span class="barrita"><i style="width:${p * 100}%"></i></span>` : ''}
-      <span class="info">${textoResultado(t, i)} · ${textoFallo(t, i)}</span>`;
-    b.title = t.desc + '\n\nWhy: ' + t.tip;
-    b.onclick = () => jugar(i, t);
-    cont.appendChild(b);
+    const w = document.createElement('div');
+    w.className = 'opw' + (ajustes.pista && activo && Math.abs(q - mejor) < 1e-9 ? ' pista' : '');
+    const res = t.a === 'SUB' ? 'wins the match' : textoResultado(t, i);
+    w.innerHTML = `<div class="f0"><button class="op">${iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${t.nombre}</span>
+        <span class="sub">${t.tipo}${t.pts ? ' · +' + t.pts : ''} · ${res}</span></span>
+        <span class="pctc"><span class="pct">${ajustes.pct ? Math.round(p * 100) + '%' : '?'}</span>${ajustes.pct ? `<span class="barrita"><i style="width:${p * 100}%;background:${colorPct(p)}"></i></span>` : ''}</span></button>
+      <button class="mas" title="What is it?" aria-label="Details">${icono('info')}</button></div>
+      <div class="det"><p>${t.desc}</p><p><b>Why use it:</b> ${t.tip}</p><p><b>If it works:</b> ${t.a === 'SUB' ? 'you win' : dondeQueda(resultado(t, i, true), i)}${t.pts ? ` (+${t.pts} points)` : ''}. <b>If it fails:</b> ${textoFallo(t, i).replace('if it fails: ', '')}.</p><p class="peq">Source: ${FUENTES[t.src].corto}</p></div>`;
+    w.querySelector('.op').disabled = !activo;
+    w.querySelector('.op').onclick = () => jugar(i, t);
+    w.querySelector('.mas').onclick = () => w.querySelector('.det').classList.toggle('ver');
+    cont.appendChild(w);
   });
+  cont.scrollTop = 0;
 }
 
 function turnoCPU(i, ops) {
@@ -318,13 +348,32 @@ function turnoCPU(i, ops) {
   jugar(i, elegida);
 }
 
-function log(html, clase = '') {
-  const d = document.createElement('div'); d.className = clase; d.innerHTML = html;
+function log(html, clase = '', ic = '') {
+  const d = document.createElement('div'); d.className = clase; d.innerHTML = ic + `<div>${html}</div>`;
+  const v = $('log').querySelector('.vacio'); if (v) v.remove();
   $('log').prepend(d);
 }
-function mensaje(txt, ms = 1800) {
-  const m = $('mensaje'); m.textContent = txt; m.classList.add('ver');
-  clearTimeout(mensaje.t); mensaje.t = setTimeout(() => m.classList.remove('ver'), ms / ajustes.vel);
+function panelEstado(est, ic, titulo) {
+  $('panel').dataset.estado = est;
+  $('cabIc').innerHTML = ic;
+  $('panelTitulo').textContent = titulo;
+}
+// Shows what just happened plus the coach's notes, and waits for "Continue" (or a short pause when nobody needs to read it).
+function panelResultado(i, t, exito, titulo, linea, coach, boton = 'Continue') {
+  panelEstado('resultado', `<span class="gran ${exito ? 'bien' : 'mal'}">${icono(exito ? 'ok' : 'mal')}</span>`, titulo);
+  $('resCoach').innerHTML = `<p class="peq" style="display:flex;gap:8px;align-items:center;margin:0 0 4px">${iconoTipo(t.tipo, 'ict chico')}<span>${personajes[i].nombre} · ${t.tipo} · ${linea}</span></p>` +
+    coach.map(([k, h]) => `<div class="bloque ${k}">${icono(k === 'def' ? 'escudo2' : 'coach')}<div>${h}</div></div>`).join('');
+  $('resultado').scrollTop = 0;
+  const b = $('bSeguir'); b.textContent = boton;
+  const alguien = humano(0) || humano(1);
+  return new Promise(res => {
+    let hecho = false;
+    const fin = () => { if (!hecho) { hecho = true; b.onclick = null; res(); } };
+    b.onclick = fin;
+    if (AUTO) return fin();
+    if (!alguien) setTimeout(fin, (coach.length ? 3000 : 1600) / ajustes.vel);
+    else if (!coach.length && !humano(i)) setTimeout(fin, 2200 / ajustes.vel);
+  });
 }
 
 // Rates the decision BEFORE rolling the dice (compares with every other option).
@@ -351,7 +400,7 @@ function dondeQueda(r, i) {
 
 // Coach: explains WHY the decision was good or bad, in plain English.
 function explicar(i, t, ev, exito) {
-  const partes = [`<b>Coach:</b> ${ev.nota}`];
+  const partes = [`<b>${ev.nota}</b>`];
   const okYo = resultado(t, i, true), koYo = resultado(t, i, false);
   if (ev.dif < 1e-6) {
     partes.push(t.tip);
@@ -366,14 +415,13 @@ function explicar(i, t, ev, exito) {
     if (razones.length) partes.push('Why: ' + razones.join('; ') + '.');
     if (ev.dif >= 3) estado.lecciones.push(`In ${POSICIONES[estado.pos].nombre.toLowerCase()}, <b>${m.nombre}</b> beats ${t.nombre}: ${razones[0] || m.tip}.`);
   }
-  if (!exito && t.fallo && (koYo.pos !== estado.pos || koYo.top !== estado.top)) partes.push(`It failed, so now you are in ${dondeQueda(koYo, i)}.`);
   return partes.join(' ');
 }
 
 // When the opponent scores on you: how you could have defended, and what led to it.
 function explicarDefensa(i, t, exito) {
-  if (!exito) return `<b>Coach:</b> good defense! ${personajes[i].nombre}'s ${t.nombre} didn't work.`;
-  let txt = `<b>Coach:</b> ${personajes[i].nombre} got the ${t.nombre}. <b>How to defend:</b> ${t.def}`;
+  if (!exito) return `<b>Good defense!</b> ${personajes[i].nombre}'s ${t.nombre} didn't work.`;
+  let txt = `${personajes[i].nombre} got the ${t.nombre}. <b>How to defend:</b> ${t.def}`;
   const prev = estado.hist[estado.hist.length - 1];
   if (prev && prev.i === 1 - i && !prev.exito) {
     const pt = TECNICAS.find(x => x.id === prev.t);
@@ -386,7 +434,6 @@ function explicarDefensa(i, t, exito) {
 async function jugar(i, t) {
   if (ocupado || estado.fin) return;
   ocupado = true;
-  pintarOpciones(opcionesPara(estado.pos, rolDe(i)), i, false);
   const nom = personajes[i].nombre;
   const p = probabilidad(t, i);
   const ev = (humano(i) || (AUTO && i === 0)) ? evaluar(i, t) : null;
@@ -394,44 +441,54 @@ async function jugar(i, t) {
   const exito = Math.random() < p;
   if (AUTO) console.log('JUGADA', estado.turno, i, t.id, exito);
   const r = resultado(t, i, exito);
-  mensaje(`${nom}: ${t.nombre}…`, 1400);
+  panelEstado('accion', iconoTipo(t.tipo), `${nom}: ${t.nombre}…`);
+  const icLog = iconoTipo(t.tipo, 'ict chico');
+  const coach = [];
 
   if (exito && r.sub) {
     const pose = t.anim ? estPose(t.anim, estado.top) : actual;
     await animar(pose, 1.5, .1);
     golpeteo = { quien: 1 - i, t0: performance.now() / 1000 };
-    log(`<b>${nom}</b>: ${t.nombre} — <b>${personajes[1 - i].nombre} taps out!</b>`, 'bien');
-    if (ev) log(explicar(i, t, ev, true), 'eval');
-    if (defensa) log(explicarDefensa(i, t, true), 'eval');
-    mensaje(`Submission! ${t.nombre}`, 2600);
-    await esperar(2400);
+    log(`<b>${nom}</b>: ${t.nombre} <span class="chip bien">TAP</span> ${personajes[1 - i].nombre} taps out!`, '', icLog);
+    if (ev) coach.push(['coach', explicar(i, t, ev, true)]);
+    if (defensa) coach.push(['def', explicarDefensa(i, t, true)]);
+    for (const [k, h] of coach) log(h, 'coach', icono(k === 'def' ? 'escudo2' : 'coach'));
+    estado.hist.push({ i, t: t.id, exito });
+    await esperar(1200);
+    await panelResultado(i, t, true, `Submission! ${personajes[1 - i].nombre} taps`, `${t.nombre} (${pct(p)} chance)`, coach, 'See the result');
     golpeteo = null;
     return terminar(i, `${nom} wins by submission (${t.nombre}).`);
   }
 
-  // Animación del intento
+  // Animation of the attempt
   const destinoExito = t.a === 'SUB' ? (t.anim ? estPose(t.anim, estado.top) : actual) : estPose(t.a, resultado(t, i, true).top);
-  // Cuadros intermedios (por ejemplo, el cambio de nivel de un derribo)
+  // Intermediate frames (for example the level change of a takedown)
   const claves = t.claves.map(k => estPose(k, POSES[k].A ? i : estado.top));
   for (const c of claves) await animar(c, .75, .06);
+  const movido = r.pos !== estado.pos || r.top !== estado.top;
+  let titulo, linea;
   if (exito) {
     await animar(destinoExito, claves.length ? 1 : 1.4, .14);
     estado.pts[i] += t.pts;
-    log(`<b>${nom}</b>: ${t.nombre} — <b>success!</b>${t.pts ? ' +' + t.pts + ' pts' : ''} (${Math.round(p * 100)}%)`, 'bien');
-    mensaje(`${t.nombre}!${t.pts ? ' +' + t.pts : ''}`, 1600);
+    titulo = `${t.nombre}: it works!${t.pts ? ' +' + t.pts + ' pts' : ''}`;
+    linea = `${pct(p)} chance · now ${dondeQueda(r, i)}`;
+    log(`<b>${nom}</b>: ${t.nombre} <span class="chip bien">OK${t.pts ? ' +' + t.pts : ''}</span> (${pct(p)}) → ${POSICIONES[r.pos].nombre}`, '', icLog);
   } else {
     if (!claves.length) await animar(intermedio(destinoExito, t.a === 'SUB' ? .6 : .45), .8, .1);
     await animar(estPose(r.pos, r.top), .9, .1);
-    log(`<b>${nom}</b>: ${t.nombre} — fails (${Math.round(p * 100)}%)${r.pos !== estado.pos || r.top !== estado.top ? ', ends up in ' + POSICIONES[r.pos].nombre : ''}.`, 'mal');
-    mensaje(`${t.nombre}: failed`, 1500);
+    titulo = `${t.nombre}: it fails`;
+    linea = `${pct(p)} chance · ${movido ? 'ends up in ' + dondeQueda(r, i) : 'position unchanged'}`;
+    log(`<b>${nom}</b>: ${t.nombre} <span class="chip mal">FAIL</span> (${pct(p)})${movido ? ' → ' + POSICIONES[r.pos].nombre : ''}`, '', icLog);
   }
-  if (ev) log(explicar(i, t, ev, exito), 'eval');
-  if (defensa && (exito || t.a === 'SUB')) log(explicarDefensa(i, t, exito), 'eval');
+  if (ev) coach.push(['coach', explicar(i, t, ev, exito)]);
+  if (defensa && (exito || t.a === 'SUB')) coach.push(['def', explicarDefensa(i, t, exito)]);
+  for (const [k, h] of coach) log(h, 'coach', icono(k === 'def' ? 'escudo2' : 'coach'));
   estado.hist.push({ i, t: t.id, exito });
   estado.pos = r.pos; estado.top = r.top;
   estado.turno++; estado.activo = 1 - i;
-  ocupado = false;
   actualizarMarcador();
+  await panelResultado(i, t, exito, titulo, linea, coach);
+  ocupado = false;
   iniciarTurno();
 }
 
@@ -446,7 +503,7 @@ function terminar(ganador, texto) {
   estado.fin = true; ocupado = false;
   actualizarMarcador();
   $('opciones').innerHTML = '';
-  $('panelTitulo').textContent = 'Match over';
+  panelEstado('accion', `<span class="gran bien">${icono('trofeo')}</span>`, ganador == null ? 'Match over: draw' : `Match over: ${personajes[ganador].nombre} wins`);
   $('finTitulo').textContent = ganador == null ? 'Draw' : `${personajes[ganador].nombre} wins!`;
   const d = estado.dec;
   let html = `<p>${texto}</p>`;
@@ -494,9 +551,11 @@ function pintarTecnicas() {
   $('tablaTec').innerHTML = lista.map(t => {
     const P = POSICIONES[t.desde[0]];
     const rol = t.rol === 'n' ? '' : ` (${t.rol === 'top' ? 'top' : 'bottom'})`;
-    const res = t.a === 'SUB' ? 'Submission' : POSICIONES[t.a].nombre;
-    return `<tr><td><b>${t.nombre}</b><div class="peq">${t.desc}<br><b>Why:</b> ${t.tip}<br><b>Defense:</b> ${t.def}<br>Source: ${FUENTES[t.src].corto}</div></td><td>${P.nombre}${rol}</td><td>${res}</td>
-      <td class="num">${Math.round(t.p * 100)}%</td><td class="num">${t.pts || ''}</td><td><button data-ver="${t.id}">▶ Watch</button></td></tr>`;
+    const res = t.a === 'SUB' ? 'submission' : POSICIONES[t.a].nombre;
+    return `<div class="tec"><div class="fila1">${iconoTipo(t.tipo)}<div class="cuerpo"><div class="n">${t.nombre}</div>
+      <div class="sub">${t.tipo} · ${P.nombre}${rol} → ${res} · ${Math.round(t.p * 100)}%${t.pts ? ' · +' + t.pts + ' pts' : ''}</div></div>
+      <button data-ver="${t.id}">${icono('ver')}Watch</button></div>
+      <details><summary>What, why, defense</summary><p>${t.desc}</p><p><b>Why:</b> ${t.tip}</p><p><b>Defense:</b> ${t.def}</p><p class="peq">Source: ${FUENTES[t.src].corto}</p></details></div>`;
   }).join('');
   $('tablaTec').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verTecnica(TECNICAS.find(t => t.id === b.dataset.ver)));
 }
@@ -507,7 +566,8 @@ async function verTecnica(t) {
   cerrar('mTecnicas');
   const i = 0, pos = t.desde[0];
   const top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? i : 1 - i);
-  mensaje(`${t.nombre} (${personajes[i].nombre})`, 2500);
+  const antes = { e: $('panel').dataset.estado, ic: $('cabIc').innerHTML, ti: $('panelTitulo').textContent };
+  panelEstado('accion', iconoTipo(t.tipo), `Demo: ${t.nombre} (${personajes[i].nombre})`);
   await animar(estPose(pos, top), 1);
   await esperar(400);
   if (t.a === 'SUB') {
@@ -520,17 +580,27 @@ async function verTecnica(t) {
   }
   await esperar(900);
   if (estado && !estado.fin) await animar(estPose(estado.pos, estado.top), 1);
+  panelEstado(antes.e, antes.ic, antes.ti);
   ocupado = false;
 }
 
 // ---------- Menús ----------
 function abrir(id) { $(id).classList.add('ver'); }
 function cerrar(id) { $(id).classList.remove('ver'); }
+// icons on buttons and titles
+$('bMenu').innerHTML = icono('menu'); $('bHist').innerHTML = icono('historial'); $('bInfoPos').innerHTML = icono('info');
+document.querySelectorAll('[data-ic]').forEach(el => el.insertAdjacentHTML('afterbegin', icono(el.dataset.ic)));
+document.querySelectorAll('[data-cierra]').forEach(b => { b.innerHTML = icono('cerrar'); b.onclick = () => cerrar(b.dataset.cierra); });
+$('leyenda').innerHTML = Object.keys(TIPOS).map(k => `<div>${iconoTipo(k, 'ict chico')}${k}</div>`).join('');
+$('leyendaBotones').innerHTML = [['menu', 'Menu'], ['historial', 'Match history'], ['info', 'Details'], ['ver', 'Watch a demo']].map(([k, n]) => `<div>${icono(k)}${n}</div>`).join('');
+$('bMenu').onclick = () => abrir('menu');
+$('menu').onclick = e => { if (e.target.closest('button') || e.target === $('menu')) cerrar('menu'); };
+$('bHist').onclick = () => { if (!$('log').children.length) $('log').innerHTML = '<div class="vacio">No moves yet.</div>'; abrir('mHist'); };
+$('bInfoPos').onclick = () => $('panelSub').classList.toggle('corto');
 $('bNuevo').onclick = () => { if (!ocupado) nuevoCombate(); };
 $('bPersonajes').onclick = () => { pintarFichas(); abrir('mPersonajes'); };
 $('bPersOk').onclick = () => cerrar('mPersonajes');
 $('bTecnicas').onclick = () => { pintarTecnicas(); abrir('mTecnicas'); };
-$('bTecOk').onclick = () => cerrar('mTecnicas');
 $('bAyuda').onclick = () => abrir('mAyuda');
 $('bAyOk').onclick = () => { cerrar('mAyuda'); guardar('vioAyuda', 1); };
 $('bOtra').onclick = () => { cerrar('mFin'); nuevoCombate(); };
@@ -554,8 +624,9 @@ document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e =
 
 nuevoCombate();
 requestAnimationFrame(bucle);
-if (!leer('vioAyuda', 0) && !AUTO) abrir('mAyuda');
+if (!leer('vioAyuda', 0) && !AUTO && !params.has('sinayuda')) abrir('mAyuda');
+if (params.get('abrir')) { const b = $(params.get('abrir')); if (b) b.click(); }   // test hook: ?abrir=buttonId
 addEventListener('error', e => console.log('ERROR', e.message, e.filename, e.lineno));
 addEventListener('unhandledrejection', e => console.log('ERROR', e.reason && e.reason.stack));
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
-})();
+});

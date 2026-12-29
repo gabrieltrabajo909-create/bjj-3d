@@ -15,6 +15,16 @@ const limitarCuello = c => [lim(c[0], -60, 50), lim(c[1], -75, 75), lim(c[2], -4
 // Medidas para 1,75 m (se escalan con la altura; los anchos con el peso).
 const MEDIDAS = { sp1: .15, sp2: .17, hombro: .18, cuello: .22, cabeza: .15, muslo: .43, tibia: .43, brazo: .31, antebrazo: .26, cadera: .09, anchoHombro: .19 };
 
+// The rigged human model (X Bot), decoded from base64 so it also works when opened as a local file.
+let MODELO_BASE = null;
+function cargarModelo() {
+  return new Promise((res, rej) => {
+    const txt = atob(XBOT_B64), n = txt.length, u = new Uint8Array(n);
+    for (let i = 0; i < n; i++) u[i] = txt.charCodeAt(i);
+    new THREE.GLTFLoader().parse(u.buffer, '', g => { MODELO_BASE = g; res(g); }, rej);
+  });
+}
+
 class Luchador {
   constructor(escena, cfg) {
     this.escena = escena;
@@ -23,64 +33,57 @@ class Luchador {
     this.configurar(cfg);
   }
 
+  // Builds the fighter from the rigged human model (X Bot, Mixamo skeleton).
   configurar({ altura = 175, peso = 80, fuerza = 5, color = '#d62828' }) {
     this.cfg = { altura, peso, fuerza, color };
-    for (const m of [...this.grupo.children]) { this.grupo.remove(m); m.geometry.dispose(); }
     const s = this.s = altura / 175;
     const imc = peso / Math.pow(altura / 100, 2);
-    const g = this.g = Math.max(.8, Math.min(1.45, Math.sqrt(imc / 24)));   // grosor por peso
-    const mus = this.mus = .88 + fuerza * .024;                                  // músculo por fuerza
+    const g = this.g = Math.max(.8, Math.min(1.45, Math.sqrt(imc / 24)));
+    const mus = this.mus = .88 + fuerza * .024;
     const L = this.L = {};
     for (const k in MEDIDAS) L[k] = MEDIDAS[k] * s;
     L.cadera *= g; L.anchoHombro *= Math.sqrt(g) * Math.sqrt(mus);
 
+    if (this.modelo) this.grupo.remove(this.modelo);
+    const m = this.modelo = THREE.SkeletonUtils.clone(MODELO_BASE.scene);
+    const esc = altura / 180;
+    m.scale.setScalar(esc);
+    this.grupo.add(m);
     const c = new THREE.Color(color).convertSRGBToLinear();
-    const oscuro = c.clone().multiplyScalar(.55);
-    const claro = c.clone().lerp(new THREE.Color('#ffd6b8').convertSRGBToLinear(), .5);
-    const mat = this.mat = new THREE.MeshStandardMaterial({ color: c, roughness: .6, metalness: .05 });
-    const matOsc = new THREE.MeshStandardMaterial({ color: oscuro, roughness: .7 });
-    const matPiel = new THREE.MeshStandardMaterial({ color: claro, roughness: .55 });
-    const matCinto = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .8 });
-
-    const esfera = new THREE.SphereGeometry(1, 20, 14);
-    const add = (geo, m) => { const me = new THREE.Mesh(geo, m); me.castShadow = true; me.receiveShadow = true; this.grupo.add(me); return me; };
-    const caps = (r, len, m = mat) => add(new THREE.CapsuleGeometry(r, len, 6, 12), m);
-
-    this.p = {
-      cadera: add(esfera, mat), panza: add(esfera, mat), pecho: add(esfera, mat),
-      cinto: add(new THREE.TorusGeometry(1, .09, 8, 28), matCinto),
-      cuello: caps(.045 * s * g, L.cuello * .5, matPiel),
-      cabeza: add(esfera, matPiel), pelo: add(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * .55), matOsc),
-      nariz: add(new THREE.SphereGeometry(1, 8, 6), matPiel),
-    };
-    for (const lado of ['i', 'd']) {
-      this.p['brazo' + lado] = caps(.052 * s * Math.sqrt(g) * mus, L.brazo);
-      this.p['antebrazo' + lado] = caps(.043 * s * Math.sqrt(g) * mus, L.antebrazo, matPiel);
-      this.p['mano' + lado] = add(esfera, matPiel);
-      this.p['hombro' + lado] = add(esfera, mat);
-      this.p['codo' + lado] = add(esfera, matPiel);
-      this.p['muslo' + lado] = caps(.078 * s * g * Math.sqrt(mus), L.muslo, mat);
-      this.p['tibia' + lado] = caps(.055 * s * Math.sqrt(g) * Math.sqrt(mus), L.tibia, mat);
-      this.p['rodilla' + lado] = add(esfera, mat);
-      this.p['pie' + lado] = caps(.042 * s, .17 * s, matPiel);
-    }
-    const P = this.p;
-    P.cadera.scale.set(.17 * s * g, .12 * s * g, .12 * s * g);
-    P.panza.scale.set(.155 * s * g, .14 * s, .125 * s * g);
-    P.pecho.scale.set(L.anchoHombro * .98, .17 * s, .13 * s * Math.sqrt(g * mus));
-    P.cinto.scale.set(.165 * s * g, .125 * s * g, .5 * s);
-    P.cabeza.scale.set(.095 * s, .115 * s, .105 * s);
-    P.pelo.scale.set(.1 * s, .12 * s, .11 * s);
-    P.nariz.scale.setScalar(.022 * s);
-    for (const lado of ['i', 'd']) {
-      P['mano' + lado].scale.setScalar(.048 * s * Math.sqrt(mus));
-      P['hombro' + lado].scale.setScalar(.062 * s * Math.sqrt(g) * mus);
-      P['codo' + lado].scale.setScalar(.044 * s * Math.sqrt(g) * mus);
-      P['rodilla' + lado].scale.setScalar(.06 * s * Math.sqrt(g));
+    m.traverse(o => {
+      if (o.isSkinnedMesh) {
+        o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        o.material = o.material.clone();
+        if (/Surface/.test(o.name)) { o.material.color.copy(c); o.material.roughness = .55; o.material.metalness = .1; }
+        else { o.material.color.set(0x2a2a2a); o.material.roughness = .5; }
+      }
+    });
+    const B = this.B = {};
+    m.traverse(o => { if (o.isBone) B[o.name.replace(/^mixamorig:?/, '')] = o; });
+    m.updateMatrixWorld(true);
+    const wp = b => b.getWorldPosition(V3());
+    // Real bone lengths of the model at this height (so the IK matches the mesh exactly)
+    L.brazo = wp(B.LeftForeArm).distanceTo(wp(B.LeftArm));
+    L.antebrazo = wp(B.LeftHand).distanceTo(wp(B.LeftForeArm));
+    L.muslo = wp(B.LeftLeg).distanceTo(wp(B.LeftUpLeg));
+    L.tibia = wp(B.LeftFoot).distanceTo(wp(B.LeftLeg));
+    const medio = wp(B.LeftUpLeg).add(wp(B.RightUpLeg)).multiplyScalar(.5);
+    this.offCadera = wp(B.Hips).sub(medio);                         // hips bone relative to the hip-joint center
+    this.dirPieBind = wp(B.LeftToeBase).sub(wp(B.LeftFoot)).normalize();
+    // Width by weight (trunk) and by strength (shoulders); children are counter-scaled so arm and neck lengths don't change
+    const gT = 1 + (g - 1) * .8, gH = gT * (1 + (mus - 1) * .6);
+    for (const n of ['Spine', 'Spine1']) B[n].scale.set(gT, 1, gT);
+    B.Spine2.scale.set(gH / gT, 1, 1);
+    for (const n of ['Neck', 'LeftShoulder', 'RightShoulder']) B[n].scale.set(1 / gH, 1, 1 / gT);
+    // Hands closed in a grip (fingers curled toward the palm)
+    for (const [lado, sg] of [['Left', -1], ['Right', 1]]) {
+      for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const k of [1, 2, 3]) {
+        const b = B[`${lado}Hand${f}${k}`]; if (b) b.rotation.z = sg * (k === 1 ? .7 : .9);
+      }
+      const t = B[`${lado}HandThumb2`]; if (t) t.rotation.y = -sg * .4;
     }
   }
 
-  // Marcos (posición + orientación) del tronco a partir de la raíz, la columna y el cuello.
   marcos(est) {
     const L = this.L, q = est.q, p = est.p;
     const c = limitarCol(est.col), cu = limitarCuello(est.cue);
@@ -149,50 +152,91 @@ class Luchador {
     return v;
   }
 
+  // Moves the real bones of the model to match the solved pose.
   aplicar(est, J = this.esqueleto(est)) {
-    const L = this.L, P = this.p, M = J.M;
+    const B = this.B, M = J.M;
     this.M = M; this.J = J;
-    const q = M.pelvis.q, qPe = M.pecho.q, base = M.pecho.base;
-    P.cadera.position.copy(M.pelvis.p).add(V3(0, .02 * this.s, 0).applyQuaternion(q)); P.cadera.quaternion.copy(q);
-    P.cinto.position.copy(M.pelvis.p).add(V3(0, .1 * this.s, 0).applyQuaternion(q));
-    P.cinto.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI / 2));
-    P.panza.position.copy(M.abdomen.p).add(V3(0, .03 * this.s, 0).applyQuaternion(M.abdomen.q)); P.panza.quaternion.copy(M.abdomen.q);
-    P.pecho.position.copy(base).add(V3(0, .1 * this.s, 0).applyQuaternion(qPe)); P.pecho.quaternion.copy(qPe);
-    this.hueso(P.cuello, base.clone().add(V3(0, L.hombro * .9, 0).applyQuaternion(qPe)), M.cabeza.p);
-    P.cabeza.position.copy(M.cabeza.p); P.cabeza.quaternion.copy(M.cabeza.q);
-    P.pelo.position.copy(M.cabeza.p).add(V3(0, .012 * this.s, -.012 * this.s).applyQuaternion(M.cabeza.q));
-    P.pelo.quaternion.copy(M.cabeza.q).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -.35));
-    P.nariz.position.copy(M.cabeza.p).add(V3(0, -.01 * this.s, .1 * this.s).applyQuaternion(M.cabeza.q));
-    for (const lado of ['i', 'd']) {
-      const { hombro, codo, mu, cad, rod, tob } = J.lado[lado];
-      this.hueso(P['brazo' + lado], hombro, codo);
-      this.hueso(P['antebrazo' + lado], codo, mu);
-      P['hombro' + lado].position.copy(hombro);
-      P['codo' + lado].position.copy(codo);
-      P['mano' + lado].position.copy(mu).add(mu.clone().sub(codo).setLength(.045 * this.s));
-      this.hueso(P['muslo' + lado], cad, rod);
-      this.hueso(P['tibia' + lado], rod, tob);
-      P['rodilla' + lado].position.copy(rod);
-      // Pie: perpendicular a la tibia, hacia donde apunta la rodilla
-      const tib = tob.clone().sub(rod).normalize();
-      let dir = rod.clone().sub(cad);
-      dir.sub(tib.clone().multiplyScalar(dir.dot(tib)));
-      if (dir.lengthSq() < 1e-6) dir = V3(0, 0, 1).applyQuaternion(q);
-      dir.normalize();
-      // Si el pie quedaría debajo del piso, que apunte hacia atrás (empeine apoyado)
-      const fin = tob.clone().add(dir.clone().multiplyScalar(.15 * this.s)).add(tib.clone().multiplyScalar(.03 * this.s));
-      if (fin.y < .03) { fin.copy(tob).add(tib.clone().multiplyScalar(.16 * this.s)); fin.y = Math.max(fin.y, .03); }
-      this.hueso(P['pie' + lado], tob, fin);
+    const ponerMundo = (hueso, qMundo) => {
+      const qp = hueso.parent.getWorldQuaternion(new THREE.Quaternion());
+      hueso.quaternion.copy(qp.invert().multiply(qMundo));
+      hueso.updateMatrixWorld(true);
+    };
+    // Trunk: hips, three spine bones, neck and head follow the frames of the pose
+    const qPel = M.pelvis.q, qAb = M.abdomen.q, qPe = M.pecho.q, qCab = M.cabeza.q;
+    const pH = M.pelvis.p.clone().add(this.offCadera.clone().applyQuaternion(qPel));
+    this.modelo.updateMatrixWorld(true);
+    B.Hips.position.copy(B.Hips.parent.worldToLocal(pH));
+    ponerMundo(B.Hips, qPel);
+    ponerMundo(B.Spine, qPel.clone().slerp(qAb, .7));
+    ponerMundo(B.Spine1, qAb.clone().slerp(qPe, .5));
+    ponerMundo(B.Spine2, qPe);
+    ponerMundo(B.Neck, qPe.clone().slerp(qCab, .5));
+    ponerMundo(B.Head, qCab);
+    const ejeX = V3(1, 0, 0).applyQuaternion(qPe), ejeY = V3(0, 1, 0).applyQuaternion(qPe), ejeZ = V3(0, 0, 1).applyQuaternion(qPe);
+    const wp = b => b.getWorldPosition(V3());
+
+    for (const [lado, Lado, sx] of [['i', 'Left', 1], ['d', 'Right', -1]]) {
+      // Clavicle rises a little when the arm goes up (shoulder girdle)
+      const hombro0 = wp(B[Lado + 'Arm']);
+      const dirBrazo = est.obj['m' + lado].clone().sub(hombro0).normalize();
+      const sube = Math.max(0, dirBrazo.dot(ejeY)), adelante = dirBrazo.dot(ejeZ);
+      const aClav = ejeX.clone().multiplyScalar(sx).addScaledVector(ejeY, .35 * sube).addScaledVector(ejeZ, .25 * adelante);
+      ponerMundo(B[Lado + 'Shoulder'], rotBase(V3(sx, 0, 0), V3(0, 1, 0), aClav, ejeY));
+      // Arm: two-bone IK from the real shoulder of the model
+      const hombro = wp(B[Lado + 'Arm']);
+      const polo = est.polo['m' + lado];
+      const [codo, mu] = ik(hombro, est.obj['m' + lado], this.L.brazo, this.L.antebrazo, polo, LIM.codo);
+      const a1 = codo.clone().sub(hombro), a2 = mu.clone().sub(codo);
+      let s1 = perpA(a2, a1); if (!s1) s1 = perpA(polo.clone().negate(), a1) || ejeZ.clone();
+      ponerMundo(B[Lado + 'Arm'], rotBase(V3(sx, 0, 0), V3(0, 0, 1), a1, s1));
+      let s2 = perpA(a1.clone().negate(), a2); if (!s2) s2 = perpA(s1, a2) || ejeZ.clone();
+      ponerMundo(B[Lado + 'ForeArm'], rotBase(V3(sx, 0, 0), V3(0, 0, 1), a2, s2));
+      ponerMundo(B[Lado + 'Hand'], B[Lado + 'ForeArm'].getWorldQuaternion(new THREE.Quaternion()));
+      // Leg: IK from the real hip joint
+      const cad = wp(B[Lado + 'UpLeg']);
+      const poloP = est.polo['p' + lado].clone();
+      const adel = V3(0, 0, 1).applyQuaternion(qPel), atras = poloP.dot(adel);
+      if (atras < -.25) poloP.addScaledVector(adel, -.25 - atras);
+      let [rod, tob] = ik(cad, est.obj['p' + lado], this.L.muslo, this.L.tibia, poloP, LIM.rodilla);
+      const dl = rod.clone().sub(cad).normalize().applyQuaternion(qPel.clone().invert());
+      const lim = limitarCadera(dl, sx);
+      if (lim) { rod = cad.clone().add(lim.applyQuaternion(qPel).multiplyScalar(this.L.muslo)); tob = rod.clone().add(est.obj['p' + lado].clone().sub(rod).setLength(this.L.tibia)); }
+      const l1 = rod.clone().sub(cad), l2 = tob.clone().sub(rod);
+      let t1 = perpA(l2, l1); if (!t1) t1 = perpA(poloP.clone().negate(), l1) || V3(0, 0, -1).applyQuaternion(qPel);
+      ponerMundo(B[Lado + 'UpLeg'], rotBase(V3(0, -1, 0), V3(0, 0, -1), l1, t1));
+      let t2 = perpA(l1.clone().negate(), l2); if (!t2) t2 = perpA(t1, l2) || t1.clone();
+      ponerMundo(B[Lado + 'Leg'], rotBase(V3(0, -1, 0), V3(0, 0, -1), l2, t2));
+      // Foot: points where the knee points; if that would go into the mat, rest it on the instep
+      const tib = l2.clone().normalize();
+      let dir = l1.clone(); dir.sub(tib.clone().multiplyScalar(dir.dot(tib)));
+      if (dir.lengthSq() < 1e-6) dir = adel.clone();
+      dir.normalize().addScaledVector(tib, .55).normalize();
+      if (tob.y + dir.y * .15 * this.s < .02) { dir = tib.clone().addScaledVector(V3(0, 1, 0), .3).normalize(); }
+      ponerMundo(B[Lado + 'Foot'], rotBase(this.dirPieBind, V3(0, 1, 0), dir, tib.clone().negate()));
+      J.lado[lado] = { hombro, codo, mu, cad, rod, tob };
     }
   }
 
-  hueso(malla, a, b) {
-    const d = b.clone().sub(a), len = d.length();
-    malla.position.copy(a).add(b).multiplyScalar(.5);
-    if (len > 1e-6) malla.quaternion.setFromUnitVectors(ARRIBA, d.divideScalar(len));
-  }
-
   setVisible(v) { this.grupo.visible = v; }
+}
+
+// Component of v perpendicular to axis a (null if too small).
+function perpA(v, a) {
+  const n = a.clone().normalize();
+  const p = v.clone().sub(n.multiplyScalar(v.dot(n)));
+  return p.lengthSq() > 1e-6 ? p.normalize() : null;
+}
+
+// Rotation that takes the bind basis (primary aB, secondary sB) to the target basis (aT, sT).
+function rotBase(aB, sB, aT, sT) {
+  const x1 = aB.clone().normalize(), z1 = x1.clone().cross(sB).normalize(), y1 = z1.clone().cross(x1);
+  const x2 = aT.clone().normalize();
+  let z2 = x2.clone().cross(sT);
+  if (z2.lengthSq() < 1e-8) z2 = x2.clone().cross(Math.abs(x2.y) < .9 ? V3(0, 1, 0) : V3(1, 0, 0));
+  z2.normalize();
+  const y2 = z2.clone().cross(x2);
+  const m1 = new THREE.Matrix4().makeBasis(x1, y1, z1), m2 = new THREE.Matrix4().makeBasis(x2, y2, z2);
+  return new THREE.Quaternion().setFromRotationMatrix(m2.multiply(m1.transpose()));
 }
 
 // Cinemática inversa de dos huesos: devuelve [articulación media, extremo].

@@ -1,7 +1,7 @@
 # Jiu-Jitsu 3D
 
 A turn-based 3D Brazilian jiu-jitsu game for learning **the best move in every position**.
-Two articulated fighters (spine, neck, shoulders, elbows, hips, knees) perform each technique; you control Red,
+Two realistic rigged human models (a full Mixamo skeleton: spine, neck, clavicles, shoulders, elbows, wrists, fingers, hips, knees, ankles) perform each technique; you control Red,
 the computer controls Green. Every match starts standing and progresses until the submission.
 
 **Play / install on your phone:** https://gabrieltrabajo909-create.github.io/bjj-3d/
@@ -15,6 +15,10 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 
 ## Features
 
+- **Real 3D human bodies**: the rigged "X Bot" character (Mixamo skeleton), driven bone by bone by the game's own
+  inverse kinematics and physics.
+- **Phone-first screen**: compact score bar, the move list at the bottom (it folds away while the fighters move),
+  a symbol for every technique type, and the coach's notes with a Continue button. Menu and match history behind icons.
 - **11 positions** (standing, closed guard, open guard, half guard, side control, knee on belly, mount, back control,
   turtle, front headlock, ashi garami) and **68 techniques**, each with its own 3D pose and animation.
 - **Body motion engine**: two-bone inverse kinematics with real joint limits (elbow and knee flexion, hip
@@ -46,9 +50,16 @@ Where no published data exists the rate is an estimate calibrated with those ave
 No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offline.
 
 - `js/datos.js`: positions, techniques, rates, tips, defenses and sources (add a technique with one `T(...)` line).
-- `js/cuerpo.js`: skeleton, inverse kinematics, joint limits, pose blending.
+- `js/cuerpo.js`: loads the rigged model, inverse kinematics, joint limits, drives the bones, pose blending.
+- `js/iconos.js`: SVG icons for buttons and technique types.
+- `modelos/xbot.js`: the X Bot model (glTF, base64 so it also loads from `file://`).
 - `js/fisica.js`: inertia (springs) and collisions.
 - `js/poses.js`, `js/subs.js`: poses for each position, submission and keyframe.
 - `js/juego.js`: scene, match logic, best-move calculation, coach and UI.
 
 View a single pose: `index.html?vista=gc&top=0&cam=2,1.5,2` · a transition: `&a=montada&top2=1&k=0.5`.
+
+## Credits
+
+3D character: "X Bot" from Mixamo (Adobe), as distributed with the three.js examples (`examples/models/gltf/Xbot.glb`).
+Three.js, GLTFLoader, SkeletonUtils and OrbitControls © three.js authors (MIT).

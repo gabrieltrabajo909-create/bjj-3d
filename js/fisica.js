@@ -121,9 +121,10 @@ function resolverContactos(ests, luch) {
         const x = Ji.lado[l];
         for (const [p, key] of [[x.codo, 'm' + l], [x.rod, 'p' + l]]) {
           for (const v of otro) {
+            if (v.tipo === 'muslo') continue;            // legs tangle with legs all the time in grappling
             const c = puntoCercano(p, v.a, v.b);
-            const dif = p.clone().sub(c), d = dif.length(), min = v.r + .035 * s;
-            if (d < min) e.polo[key].addScaledVector(normalSegura(dif), 2.5 * (min - d) / min).normalize();
+            const dif = p.clone().sub(c), d = dif.length(), min = v.r * .8;
+            if (d < min) e.polo[key].addScaledVector(normalSegura(dif), 1.2 * (min - d) / min).normalize();
           }
         }
       }

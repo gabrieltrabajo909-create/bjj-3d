@@ -9,110 +9,188 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --fondo: #0f1729; --panel: rgba(17, 25, 45, .92); --borde: #2b3a5c; --texto: #eef2f8; --tenue: #9aa8c2; --acento: #ffb703; --rojo: #d62828; --verde: #2a9d3f; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto); font: 15px/1.4 system-ui, sans-serif; }
+  :root { --fondo: #0f1729; --panel: rgba(15, 22, 40, .94); --borde: #2b3a5c; --texto: #eef2f8; --tenue: #9aa8c2; --acento: #ffb703; --bien: #52d68a; --mal: #ff7b6b;
+          --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   #escena { position: fixed; inset: 0; }
   button { font: inherit; color: inherit; background: #22315a; border: 1px solid var(--borde); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
   button:hover { background: #2c3f72; }
   button.primario { background: var(--acento); color: #1a1a1a; border-color: var(--acento); font-weight: 700; }
   button:disabled { opacity: .45; cursor: default; }
+  .ic { width: 22px; height: 22px; flex: none; display: block; }
+  .icb { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; background: var(--panel); flex: none; }
+  .ict { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .ict .ic { width: 22px; height: 22px; }
+  .ict.chico { width: 26px; height: 26px; border-radius: 8px; } .ict.chico .ic { width: 16px; height: 16px; }
 
-  #marcador { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; z-index: 5; }
-  .lado { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 12px; min-width: 120px; text-align: center; }
-  .lado .nom { font-size: 13px; color: var(--tenue); display: flex; gap: 6px; align-items: center; justify-content: center; }
-  .lado .pts { font-size: 26px; font-weight: 800; }
-  .punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-  #centro { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 12px; text-align: center; min-width: 150px; }
-  #centro .pos { font-weight: 700; }
-  #centro .turno { font-size: 12px; color: var(--tenue); }
+  /* Top bar: one compact row, never over the fighters' middle */
+  #top { position: fixed; top: calc(6px + var(--st)); left: 6px; right: 6px; display: flex; gap: 6px; align-items: center; z-index: 6; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  #marc { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
+  .lado { display: flex; align-items: center; gap: 7px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 4px 10px; height: 44px; min-width: 0; }
+  .lado .nom { font-size: 13px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+  .lado b { font-size: 22px; font-weight: 800; min-width: 18px; text-align: center; }
+  .lado.activo { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento) inset; }
+  .punto { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+  #centro { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 3px 12px; text-align: center; min-width: 0; height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  #posNombre { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #turnoTxt { font-size: 11px; color: var(--tenue); white-space: nowrap; }
 
-  #barra { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 6; }
-  #barra button { padding: 6px 10px; font-size: 13px; }
+  /* Menu drawer */
+  #menu { position: fixed; inset: 0; z-index: 15; display: none; background: rgba(5, 9, 20, .55); }
+  #menu.ver { display: block; }
+  #menu nav { position: absolute; top: 0; left: 0; bottom: 0; width: min(290px, 82vw); background: #131d36; border-right: 1px solid var(--borde); padding: calc(14px + var(--st)) 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  #menu nav h2 { margin: 0 4px 8px; font-size: 18px; }
+  #menu nav button { display: flex; align-items: center; gap: 14px; padding: 12px 14px; text-align: left; font-size: 16px; border-radius: 12px; }
+  #menu nav button .ic { width: 24px; height: 24px; color: var(--acento); }
 
-  #panel { position: fixed; right: 8px; top: 84px; bottom: 8px; width: min(380px, 42vw); background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; display: flex; flex-direction: column; z-index: 5; }
-  #panel header { padding: 10px 12px 6px; border-bottom: 1px solid var(--borde); }
-  #panel header h2 { margin: 0; font-size: 16px; }
-  #panel header p { margin: 2px 0 0; color: var(--tenue); font-size: 13px; }
-  #opciones { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-  .op { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; }
-  .op .n { font-weight: 650; }
-  .op .tipo { font-size: 12px; color: var(--tenue); }
-  .op .pct { font-weight: 800; font-size: 17px; text-align: right; }
-  .op .info { grid-column: 1 / -1; font-size: 12px; color: var(--tenue); }
-  .op.pista { outline: 2px solid var(--acento); }
-  .barrita { grid-column: 1 / -1; height: 4px; background: #1b2747; border-radius: 3px; overflow: hidden; }
-  .barrita i { display: block; height: 100%; background: linear-gradient(90deg, #e76f51, #ffb703, #52b788); }
-  #log { border-top: 1px solid var(--borde); max-height: 45%; overflow-y: auto; padding: 8px 12px; font-size: 13px; }
-  #log div { margin-bottom: 6px; }
-  #log .bien { color: #8be0a4; } #log .mal { color: #ff9b85; } #log .eval { color: var(--acento); }
+  /* Move panel: right card on wide screens, bottom sheet on phones */
+  #panel { position: fixed; right: 8px; top: calc(60px + var(--st)); width: min(390px, 40vw); max-height: calc(100% - 70px - var(--st)); background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; display: flex; flex-direction: column; z-index: 5; overflow: hidden; }
+  #cab { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  #cab .txt { flex: 1; min-width: 0; }
+  #panelTitulo { margin: 0; font-size: 16px; line-height: 1.25; }
+  #panelSub { margin: 2px 0 0; color: var(--tenue); font-size: 13px; }
+  #panelSub.corto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cabIc .punto { width: 16px; height: 16px; }
+  #opciones { overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+  .opw { background: #1d2b50; border: 1px solid var(--borde); border-radius: 12px; flex: none; }
+  .opw .f0 { display: flex; align-items: center; }
+  .op { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px; border-radius: 12px; flex: 1; min-width: 0; background: transparent; border: none; }
+  .op:hover { background: #2c3f72; }
+  .op .cuerpo { flex: 1; min-width: 0; }
+  .op .n { font-weight: 650; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op .sub { font-size: 12px; color: var(--tenue); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op .pctc { text-align: right; flex: none; width: 52px; }
+  .op .pct { font-weight: 800; font-size: 18px; display: block; }
+  .barrita { display: block; height: 5px; background: #1b2747; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  .barrita i { display: block; height: 100%; border-radius: 3px; }
+  .opw .mas { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 10px; background: transparent; border-color: transparent; color: var(--tenue); flex: none; }
+  .opw .mas .ic { width: 20px; height: 20px; }
+  .opw.pista { outline: 2px solid var(--acento); }
+  .opw.pista .n::after { content: "  BEST"; color: var(--acento); font-size: 11px; font-weight: 800; }
+  .det { display: none; font-size: 13px; color: #c9d3e6; padding: 0 12px 10px 56px; }
+  .det.ver { display: block; }
+  .det p { margin: 4px 0; }
+  .det b { color: var(--texto); }
 
-  #mensaje { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 10px 18px; font-size: 18px; font-weight: 700; z-index: 7; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; }
-  #mensaje.ver { opacity: 1; }
+  #resultado { display: none; padding: 0 12px 12px; overflow-y: auto; min-height: 0; }
+  #resCoach { font-size: 14px; color: #d4dcec; }
+  #resCoach .bloque { display: flex; gap: 10px; margin: 8px 0; align-items: flex-start; }
+  #resCoach .bloque .ic { color: var(--acento); margin-top: 1px; }
+  #resCoach .bloque.def .ic { color: #4cc9f0; }
+  #bSeguir { width: 100%; margin-top: 8px; padding: 12px; font-size: 16px; }
+  #panel[data-estado="resultado"] #opciones, #panel[data-estado="accion"] #opciones { display: none; }
+  #panel[data-estado="resultado"] #resultado { display: block; }
+  #panel[data-estado="accion"] #panelSub, #panel[data-estado="resultado"] #panelSub { display: none; }
+  #panel[data-estado="resultado"] #bInfoPos, #panel[data-estado="accion"] #bInfoPos { display: none; }
+  .gran { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .gran.bien { background: color-mix(in srgb, var(--bien) 22%, transparent); color: var(--bien); }
+  .gran.mal { background: color-mix(in srgb, var(--mal) 22%, transparent); color: var(--mal); }
+  .gran .ic { width: 24px; height: 24px; stroke-width: 3; }
+  .spin { width: 18px; height: 18px; border: 3px solid var(--borde); border-top-color: var(--acento); border-radius: 50%; animation: gira 1s linear infinite; flex: none; }
+  @keyframes gira { to { transform: rotate(360deg); } }
 
-  .modal { position: fixed; inset: 0; background: rgba(5, 9, 20, .7); display: none; align-items: center; justify-content: center; z-index: 20; padding: 12px; }
+  /* Modals */
+  .modal { position: fixed; inset: 0; background: rgba(5, 9, 20, .7); display: none; align-items: center; justify-content: center; z-index: 20; padding: 12px; padding-top: calc(12px + var(--st)); padding-bottom: calc(12px + var(--sb)); }
   .modal.ver { display: flex; }
-  .caja { background: #131d36; border: 1px solid var(--borde); border-radius: 16px; width: min(760px, 100%); max-height: 92vh; overflow-y: auto; padding: 16px 18px; }
-  .caja h2 { margin: 0 0 10px; }
+  .caja { background: #131d36; border: 1px solid var(--borde); border-radius: 16px; width: min(760px, 100%); max-height: 100%; overflow-y: auto; padding: 16px 18px; position: relative; }
+  .caja h2 { margin: 0 0 10px; display: flex; align-items: center; gap: 10px; padding-right: 44px; }
+  .caja h2 .ic { color: var(--acento); width: 26px; height: 26px; }
+  .caja > .x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
   .caja h3 { margin: 14px 0 6px; font-size: 15px; color: var(--acento); }
   .fila { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
+  .fila button { display: inline-flex; align-items: center; gap: 8px; }
   .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .ficha { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; }
-  .ficha label { display: block; font-size: 13px; color: var(--tenue); margin-top: 8px; }
-  .ficha input[type=range] { width: 100%; }
-  .ficha input[type=text] { width: 100%; background: #0d1528; border: 1px solid var(--borde); color: var(--texto); border-radius: 8px; padding: 6px 8px; font: inherit; }
-  .colores { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-  .colores button { width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+  .ficha label { display: block; font-size: 13px; color: var(--tenue); margin-top: 10px; }
+  .ficha input[type=range] { width: 100%; height: 28px; }
+  .ficha input[type=text] { width: 100%; background: #0d1528; border: 1px solid var(--borde); color: var(--texto); border-radius: 8px; padding: 8px; font: inherit; }
+  .colores { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .colores button { width: 32px; height: 32px; border-radius: 50%; padding: 0; border: 3px solid transparent; }
   .colores button.sel { border-color: #fff; }
-  .colores input[type=color] { width: 28px; height: 28px; padding: 0; border: none; background: none; }
-  select { background: #0d1528; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 6px; font: inherit; }
-  .ajustes { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #22304f; vertical-align: top; }
-  th { color: var(--tenue); font-weight: 600; position: sticky; top: 0; background: #131d36; }
-  td.num { text-align: right; white-space: nowrap; }
+  .colores input[type=color] { width: 32px; height: 32px; padding: 0; border: none; background: none; }
+  select { background: #0d1528; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 8px; font: inherit; max-width: 100%; }
+  .ajustes { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
   .peq { font-size: 12px; color: var(--tenue); }
-  #filtro { margin-bottom: 8px; }
+  #filtro { margin-bottom: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tec { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .tec .fila1 { display: flex; gap: 10px; align-items: center; }
+  .tec .fila1 .cuerpo { flex: 1; min-width: 0; }
+  .tec .fila1 .n { font-weight: 700; }
+  .tec .fila1 .sub { font-size: 12px; color: var(--tenue); }
+  .tec .fila1 button { display: inline-flex; gap: 6px; align-items: center; flex: none; }
+  .tec details { margin-top: 6px; font-size: 13px; color: #c9d3e6; }
+  .tec summary { cursor: pointer; color: var(--tenue); }
+  .leyenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .leyenda div { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  #log > div { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #22304f; font-size: 14px; }
+  #log .coach { color: #d4dcec; font-size: 13px; padding-left: 36px; }
+  #log .coach .ic { color: var(--acento); width: 18px; height: 18px; }
+  #log .vacio { color: var(--tenue); }
+  .chip { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
+  .chip.bien { background: color-mix(in srgb, var(--bien) 25%, transparent); color: var(--bien); }
+  .chip.mal { background: color-mix(in srgb, var(--mal) 25%, transparent); color: var(--mal); }
+
+  #carga { position: fixed; inset: 0; display: none; place-items: center; z-index: 30; background: var(--fondo); }
+  body.cargando #carga { display: grid; }
+  #carga div { display: flex; gap: 12px; align-items: center; color: var(--tenue); }
 
   @media (max-width: 760px) {
-    #panel { left: 8px; right: 8px; width: auto; top: auto; height: 46vh; bottom: max(8px, env(safe-area-inset-bottom)); }
-    #marcador { left: auto; right: 8px; transform: none; }
-    .lado { min-width: 0; padding: 4px 8px; } .lado .pts { font-size: 20px; }
-    #centro { display: none; }
+    #panel { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(6px + var(--sb)); max-height: 42vh; border-radius: 18px; }
+    #panel[data-estado="resultado"] { max-height: 52vh; }
+    .lado { padding: 4px 8px; gap: 5px; }
+    .lado .nom { max-width: 56px; font-size: 12px; }
+    #centro { flex: 1; padding: 3px 8px; }
     .dos { grid-template-columns: 1fr; }
-    #mensaje { bottom: calc(46vh + 20px); }
+    .op { padding: 6px; gap: 8px; }
+    .ict { width: 34px; height: 34px; }
+    .det { padding-left: 12px; }
   }
-  body.vista #marcador, body.vista #barra, body.vista #panel { display: none; }
+  @media (max-width: 420px) { .lado .nom { display: none; } }
+  body.vista #top, body.vista #panel { display: none; }
 </style>
 </head>
-<body>
+<body class="cargando">
 <div id="escena"></div>
+<div id="carga"><div><span class="spin"></span>Loading the fighters…</div></div>
 
-<div id="barra">
-  <button id="bNuevo">New match</button>
-  <button id="bPersonajes">Fighters</button>
-  <button id="bTecnicas">Techniques</button>
-  <button id="bAjustes">Settings</button>
-  <button id="bAyuda">How to play</button>
-</div>
+<header id="top">
+  <button id="bMenu" class="icb" title="Menu" aria-label="Menu"></button>
+  <div id="marc">
+    <div class="lado" id="l0"><span class="punto" id="c0"></span><span class="nom" id="n0">Red</span><b id="p0">0</b></div>
+    <div id="centro"><div id="posNombre">Standing</div><div id="turnoTxt">Turn 1</div></div>
+    <div class="lado" id="l1"><b id="p1">0</b><span class="nom" id="n1">Green</span><span class="punto" id="c1"></span></div>
+  </div>
+  <button id="bHist" class="icb" title="Match history" aria-label="Match history"></button>
+</header>
 
-<div id="marcador">
-  <div class="lado"><div class="nom"><span class="punto" id="c0"></span><span id="n0">Red</span></div><div class="pts" id="p0">0</div></div>
-  <div id="centro"><div class="pos" id="posNombre">Standing</div><div class="turno" id="turnoTxt">Turn 1</div></div>
-  <div class="lado"><div class="nom"><span class="punto" id="c1"></span><span id="n1">Green</span></div><div class="pts" id="p1">0</div></div>
-</div>
+<div id="menu"><nav>
+  <h2>Jiu-Jitsu 3D</h2>
+  <button id="bNuevo" data-ic="nuevo">New match</button>
+  <button id="bPersonajes" data-ic="personas">Fighters</button>
+  <button id="bTecnicas" data-ic="libro">Techniques</button>
+  <button id="bAjustes" data-ic="ajustes">Settings</button>
+  <button id="bAyuda" data-ic="ayuda">How to play</button>
+</nav></div>
 
-<div id="panel">
-  <header><h2 id="panelTitulo">Choose your move</h2><p id="panelSub"></p></header>
+<section id="panel" data-estado="elegir">
+  <div id="cab"><span id="cabIc"></span><div class="txt"><h2 id="panelTitulo">Choose your move</h2><p id="panelSub" class="corto"></p></div><button id="bInfoPos" class="icb" title="About this position" aria-label="About this position"></button></div>
   <div id="opciones"></div>
-  <div id="log"></div>
-</div>
+  <div id="resultado"><div id="resCoach"></div><button id="bSeguir" class="primario">Continue</button></div>
+</section>
 
-<div id="mensaje"></div>
+<!-- Historial -->
+<div class="modal" id="mHist"><div class="caja">
+  <button class="x" data-cierra="mHist" aria-label="Close"></button>
+  <h2 data-ic="historial">Match history</h2>
+  <div id="log"></div>
+</div></div>
 
 <!-- Personajes -->
 <div class="modal" id="mPersonajes"><div class="caja">
-  <h2>Fighters</h2>
+  <button class="x" data-cierra="mPersonajes" aria-label="Close"></button>
+  <h2 data-ic="personas">Fighters</h2>
   <div class="dos" id="fichas"></div>
   <p class="peq">Height makes arms and legs longer (helps triangles, armbars and guard play). Weight helps pressure from the top and resist sweeps. Strength helps takedowns, kimuras and americanas.</p>
   <div class="fila"><button id="bPersOk" class="primario">Done</button></div>
@@ -120,17 +198,18 @@
 
 <!-- Técnicas -->
 <div class="modal" id="mTecnicas"><div class="caja">
-  <h2>Technique library</h2>
+  <button class="x" data-cierra="mTecnicas" aria-label="Close"></button>
+  <h2 data-ic="libro">Technique library</h2>
   <div id="filtro"><select id="selPos"></select> <span class="peq" id="cuentaTec"></span></div>
-  <table><thead><tr><th>Technique</th><th>From</th><th>Result</th><th class="num">Success</th><th class="num">Pts</th><th></th></tr></thead><tbody id="tablaTec"></tbody></table>
+  <div id="tablaTec"></div>
   <h3>Sources for the statistics</h3>
   <div id="fuentes" class="peq"></div>
-  <div class="fila"><button id="bTecOk" class="primario">Close</button></div>
-</div></div>
+  </div></div>
 
 <!-- Ajustes -->
 <div class="modal" id="mAjustes"><div class="caja">
-  <h2>Settings</h2>
+  <button class="x" data-cierra="mAjustes" aria-label="Close"></button>
+  <h2 data-ic="ajustes">Settings</h2>
   <div class="ajustes">
     <label for="aModo">Mode</label>
     <select id="aModo"><option value="cpu">You vs. the computer</option><option value="2j">Two players (same device)</option><option value="demo">Watch: computer vs. computer</option></select>
@@ -152,26 +231,35 @@
 
 <!-- Ayuda -->
 <div class="modal" id="mAyuda"><div class="caja">
-  <h2>How to play</h2>
+  <button class="x" data-cierra="mAyuda" aria-label="Close"></button>
+  <h2 data-ic="ayuda">How to play</h2>
   <p>A turn-based jiu-jitsu match. You control <b>Red</b>; the computer controls <b>Green</b>. Every match starts <b>standing</b> and progresses through positions until someone gets the <b>submission</b>.</p>
   <p>On each turn, the attacking fighter picks <b>one technique</b> available from the current position. Each technique has a <b>success rate</b> based on competition statistics, adjusted for both fighters' height, weight and strength.</p>
   <p>If it works you move to the new position and score IBJJF points (takedown 2, sweep 2, knee on belly 2, guard pass 3, mount 4, back control 4). If it fails, you stay where you were or your opponent capitalizes. A successful <b>submission</b> wins instantly. When the turns run out, the fighter with more points wins.</p>
   <p>The goal is to learn <b>the best move in each position</b>. After every choice, the <b>coach</b> tells you whether it was the best option and <b>why</b> (success rate, risk, and how good the resulting position is), using an expected-value calculation that looks several moves ahead, like chess for jiu-jitsu. When the opponent scores on you, the coach explains how to defend it.</p>
+  <h3>Technique symbols</h3>
+  <div class="leyenda" id="leyenda"></div>
+  <h3>Buttons</h3>
+  <div class="leyenda" id="leyendaBotones"></div>
   <h3>Controls</h3>
-  <p>Drag with the mouse or a finger to rotate the camera; scroll or pinch to zoom. Tap a technique to perform it.</p>
+  <p>Tap a technique to perform it. Tap the <b>i</b> next to it first to read what it does and why. Drag on the mat to rotate the camera; pinch or scroll to zoom.</p>
   <p class="peq">Success rates are a guide: they come from studies and tournament statistics (see Techniques → Sources) and from estimates where no data exists.</p>
   <div class="fila"><button id="bAyOk" class="primario">Got it</button></div>
 </div></div>
 
 <!-- Fin -->
 <div class="modal" id="mFin"><div class="caja">
-  <h2 id="finTitulo">Match over</h2>
+  <h2 id="finTitulo" data-ic="trofeo">Match over</h2>
   <div id="finTexto"></div>
   <div class="fila"><button id="bVerTec">Technique library</button><button id="bOtra" class="primario">Rematch</button></div>
 </div></div>
 
 <script src="js/three.min.js"></script>
 <script src="js/OrbitControls.js"></script>
+<script src="js/GLTFLoader.js"></script>
+<script src="js/SkeletonUtils.js"></script>
+<script src="modelos/xbot.js"></script>
+<script src="js/iconos.js"></script>
 <script src="js/datos.js"></script>
 <script src="js/cuerpo.js"></script>
 <script src="js/fisica.js"></script>
