@@ -28,14 +28,14 @@
   #top { position: fixed; top: calc(6px + var(--st)); left: 6px; right: 6px; display: flex; gap: 6px; align-items: center; z-index: 6; pointer-events: none; }
   #top > * { pointer-events: auto; }
   #marc { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
-  .lado { display: flex; align-items: center; gap: 7px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 4px 10px; height: 44px; min-width: 0; }
+  .lado { display: flex; align-items: center; gap: 7px; background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 4px 10px 8px; height: 44px; min-width: 0; position: relative; }
   .lado .nom { font-size: 13px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
   .lado b { font-size: 22px; font-weight: 800; min-width: 18px; text-align: center; }
   .lado.activo { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento) inset; }
   .punto { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
   #centro { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 3px 12px; text-align: center; min-width: 0; height: 44px; display: flex; flex-direction: column; justify-content: center; }
   #posNombre { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #turnoTxt { font-size: 11px; color: var(--tenue); white-space: nowrap; }
+  #turnoTxt { font-size: 11px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Menu drawer */
   #menu { position: fixed; inset: 0; z-index: 15; display: none; background: rgba(5, 9, 20, .55); }
@@ -68,12 +68,31 @@
   .opw .mas { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 10px; background: transparent; border-color: transparent; color: var(--tenue); flex: none; }
   .opw .mas .ic { width: 20px; height: 20px; }
   .opw.pista { outline: 2px solid var(--acento); }
-  .opw.pista .n::after { content: "  BEST"; color: var(--acento); font-size: 11px; font-weight: 800; }
+  .opw.pista .n::after { content: "  ★"; color: var(--acento); font-size: 11px; font-weight: 800; }
   .det { display: none; font-size: 13px; color: #c9d3e6; padding: 0 12px 10px 56px; }
   .det.ver { display: block; }
   .det p { margin: 4px 0; }
   .det b { color: var(--texto); }
 
+  .pct.oculto { color: var(--tenue); font-weight: 600; }
+  .gasto { display: inline-flex; align-items: center; gap: 1px; } .gasto .ic { width: 12px; height: 12px; }
+  #bPct { font-weight: 800; font-size: 17px; } #bPct.on { background: var(--acento); color: #1a1a1a; border-color: var(--acento); }
+  #intenciones { display: flex; gap: 5px; padding: 0 8px 8px; }
+  #intenciones button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; font-weight: 650; border-radius: 12px; background: #17223f; color: var(--tenue); border: 1px solid var(--borde); }
+  #intenciones button .ic { width: 20px; height: 20px; color: var(--c); }
+  #intenciones button.on { background: color-mix(in srgb, var(--c) 24%, #17223f); border-color: var(--c); color: var(--texto); }
+  #intenciones button.nada { opacity: .5; }
+  #marcas { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 8px; } #marcas:empty { display: none; }
+  #marcas span { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: #17223f; border: 1px solid var(--borde); color: #d4dcec; display: inline-flex; gap: 6px; align-items: center; }
+  #marcas .punto { width: 9px; height: 9px; padding: 0; border: none; border-radius: 50%; }
+  .nadie { color: var(--tenue); padding: 6px 8px 10px; font-size: 14px; }
+  #panel:not([data-estado="elegir"]) #intenciones, #panel:not([data-estado="elegir"]) #marcas, #panel:not([data-estado="elegir"]) #bPct { display: none; }
+  .ene { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 4px; border-radius: 2px; background: #26345a; overflow: hidden; }
+  .ene i { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--bien); transition: width .5s, background .5s; }
+  #bIdioma { position: fixed; top: calc(56px + var(--st)); left: 6px; z-index: 6; padding: 3px; display: flex; gap: 2px; background: var(--panel); border-radius: 10px; font-size: 12px; font-weight: 700; }
+  #bIdioma span { padding: 5px 8px; border-radius: 7px; color: var(--tenue); } #bIdioma .on { background: var(--acento); color: #1a1a1a; }
+  .leyenda.grande { grid-template-columns: 1fr; }
+  button.chico { padding: 6px 10px; font-size: 13px; }
   #resultado { display: none; padding: 0 12px 12px; overflow-y: auto; min-height: 0; }
   #resCoach { font-size: 14px; color: #d4dcec; }
   #resCoach .bloque { display: flex; gap: 10px; margin: 8px 0; align-items: flex-start; }
@@ -114,6 +133,7 @@
   .ajustes { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
   .peq { font-size: 12px; color: var(--tenue); }
   #filtro { margin-bottom: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #log p { margin: 0; }
   .tec { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
   .tec .fila1 { display: flex; gap: 10px; align-items: center; }
   .tec .fila1 .cuerpo { flex: 1; min-width: 0; }
@@ -137,9 +157,9 @@
   #carga div { display: flex; gap: 12px; align-items: center; color: var(--tenue); }
 
   @media (max-width: 760px) {
-    #panel { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(6px + var(--sb)); max-height: 42vh; border-radius: 18px; }
+    #panel { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(6px + var(--sb)); max-height: 47vh; border-radius: 18px; }
     #panel[data-estado="resultado"] { max-height: 52vh; }
-    .lado { padding: 4px 8px; gap: 5px; }
+    .lado { padding: 4px 8px 8px; gap: 5px; }
     .lado .nom { max-width: 56px; font-size: 12px; }
     #centro { flex: 1; padding: 3px 8px; }
     .dos { grid-template-columns: 1fr; }
@@ -148,110 +168,104 @@
     .det { padding-left: 12px; }
   }
   @media (max-width: 420px) { .lado .nom { display: none; } }
-  body.vista #top, body.vista #panel { display: none; }
+  body.vista #top, body.vista #panel, body.vista #bIdioma { display: none; }
 </style>
 </head>
 <body class="cargando">
 <div id="escena"></div>
-<div id="carga"><div><span class="spin"></span>Loading the fighters…</div></div>
+<div id="carga"><div><span class="spin"></span><span>Loading the fighters… / Cargando…</span></div></div>
 
 <header id="top">
-  <button id="bMenu" class="icb" title="Menu" aria-label="Menu"></button>
+  <button id="bMenu" class="icb" title="Menu" data-tes="Menú"></button>
   <div id="marc">
-    <div class="lado" id="l0"><span class="punto" id="c0"></span><span class="nom" id="n0">Red</span><b id="p0">0</b></div>
+    <div class="lado" id="l0"><span class="punto" id="c0"></span><span class="nom" id="n0">Red</span><b id="p0">0</b><span class="ene" id="e0"><i></i></span></div>
     <div id="centro"><div id="posNombre">Standing</div><div id="turnoTxt">Turn 1</div></div>
-    <div class="lado" id="l1"><b id="p1">0</b><span class="nom" id="n1">Green</span><span class="punto" id="c1"></span></div>
+    <div class="lado" id="l1"><b id="p1">0</b><span class="nom" id="n1">Green</span><span class="punto" id="c1"></span><span class="ene" id="e1"><i></i></span></div>
   </div>
-  <button id="bHist" class="icb" title="Match history" aria-label="Match history"></button>
+  <button id="bHist" class="icb" title="Match history" data-tes="Historial"></button>
 </header>
+<button id="bIdioma" title="Language: English / Spanish" data-tes="Idioma: inglés / español"></button>
 
 <div id="menu"><nav>
   <h2>Jiu-Jitsu 3D</h2>
-  <button id="bNuevo" data-ic="nuevo">New match</button>
-  <button id="bPersonajes" data-ic="personas">Fighters</button>
-  <button id="bTecnicas" data-ic="libro">Techniques</button>
-  <button id="bAjustes" data-ic="ajustes">Settings</button>
-  <button id="bAyuda" data-ic="ayuda">How to play</button>
+  <button id="bNuevo" data-ic="nuevo" data-es="Pelea nueva">New match</button>
+  <button id="bPersonajes" data-ic="personas" data-es="Luchadores">Fighters</button>
+  <button id="bTecnicas" data-ic="libro" data-es="Técnicas">Techniques</button>
+  <button id="bAjustes" data-ic="ajustes" data-es="Ajustes">Settings</button>
+  <button id="bAyuda" data-ic="ayuda" data-es="Cómo se juega">How to play</button>
 </nav></div>
 
-<section id="panel" data-estado="elegir">
-  <div id="cab"><span id="cabIc"></span><div class="txt"><h2 id="panelTitulo">Choose your move</h2><p id="panelSub" class="corto"></p></div><button id="bInfoPos" class="icb" title="About this position" aria-label="About this position"></button></div>
+<section id="panel" data-estado="accion">
+  <div id="cab"><span id="cabIc"></span><div class="txt"><h2 id="panelTitulo"></h2><p id="panelSub" class="corto"></p></div>
+    <button id="bPct" class="icb" title="Show the success chance (this turn)" data-tes="Mostrar la probabilidad (este turno)">%</button><button id="bInfoPos" class="icb" title="About this position" data-tes="Sobre esta posición"></button></div>
+  <div id="marcas"></div>
+  <div id="intenciones" role="tablist"></div>
   <div id="opciones"></div>
   <div id="resultado"><div id="resCoach"></div><button id="bSeguir" class="primario">Continue</button></div>
 </section>
 
 <!-- Historial -->
 <div class="modal" id="mHist"><div class="caja">
-  <button class="x" data-cierra="mHist" aria-label="Close"></button>
-  <h2 data-ic="historial">Match history</h2>
+  <button class="x" data-cierra="mHist" title="Close" data-tes="Cerrar"></button>
+  <h2 data-ic="historial" data-es="Historial de la pelea">Match history</h2>
   <div id="log"></div>
 </div></div>
 
 <!-- Personajes -->
 <div class="modal" id="mPersonajes"><div class="caja">
-  <button class="x" data-cierra="mPersonajes" aria-label="Close"></button>
-  <h2 data-ic="personas">Fighters</h2>
+  <button class="x" data-cierra="mPersonajes" title="Close" data-tes="Cerrar"></button>
+  <h2 data-ic="personas" data-es="Luchadores">Fighters</h2>
   <div class="dos" id="fichas"></div>
-  <p class="peq">Height makes arms and legs longer (helps triangles, armbars and guard play). Weight helps pressure from the top and resist sweeps. Strength helps takedowns, kimuras and americanas.</p>
-  <div class="fila"><button id="bPersOk" class="primario">Done</button></div>
+  <p class="peq" data-es="La altura hace más largos los brazos y las piernas (ayuda en triángulos, armbars y guardia). El peso ayuda a presionar desde arriba, a cansar al rival y a resistir raspados. La fuerza ayuda en derribos, kimuras y americanas.">Height makes arms and legs longer (helps triangles, armbars and guard play). Weight helps pressure from the top, tires the opponent and resists sweeps. Strength helps takedowns, kimuras and americanas.</p>
+  <div class="fila"><button id="bPersOk" class="primario" data-es="Listo">Done</button></div>
 </div></div>
 
 <!-- Técnicas -->
 <div class="modal" id="mTecnicas"><div class="caja">
-  <button class="x" data-cierra="mTecnicas" aria-label="Close"></button>
-  <h2 data-ic="libro">Technique library</h2>
-  <div id="filtro"><select id="selPos"></select> <span class="peq" id="cuentaTec"></span></div>
+  <button class="x" data-cierra="mTecnicas" title="Close" data-tes="Cerrar"></button>
+  <h2 data-ic="libro" data-es="Biblioteca de técnicas">Technique library</h2>
+  <div id="filtro"><select id="selPos"></select> <select id="selInt"></select> <button id="bTecPct" class="chico" data-es="Mostrar %">Show %</button> <span class="peq" id="cuentaTec"></span></div>
   <div id="tablaTec"></div>
-  <h3>Sources for the statistics</h3>
+  <h3 data-es="Fuentes de las estadísticas">Sources for the statistics</h3>
   <div id="fuentes" class="peq"></div>
-  </div></div>
+</div></div>
 
 <!-- Ajustes -->
 <div class="modal" id="mAjustes"><div class="caja">
-  <button class="x" data-cierra="mAjustes" aria-label="Close"></button>
-  <h2 data-ic="ajustes">Settings</h2>
+  <button class="x" data-cierra="mAjustes" title="Close" data-tes="Cerrar"></button>
+  <h2 data-ic="ajustes" data-es="Ajustes">Settings</h2>
   <div class="ajustes">
-    <label for="aModo">Mode</label>
-    <select id="aModo"><option value="cpu">You vs. the computer</option><option value="2j">Two players (same device)</option><option value="demo">Watch: computer vs. computer</option></select>
-    <label for="aDif">Difficulty</label>
-    <select id="aDif"><option value="facil">Easy</option><option value="medio" selected>Medium</option><option value="dificil">Hard (always the best move)</option></select>
-    <label for="aTurnos">Match length</label>
-    <select id="aTurnos"><option value="12">12 turns (short)</option><option value="20" selected>20 turns (≈ 5 minutes)</option><option value="30">30 turns (long)</option></select>
-    <label for="aPct">Show success %</label>
-    <select id="aPct"><option value="1" selected>Yes</option><option value="0">No (harder)</option></select>
-    <label for="aPista">Hints (highlight the best)</label>
-    <select id="aPista"><option value="0" selected>No</option><option value="1">Yes</option></select>
-    <label for="aVel">Animation speed</label>
-    <select id="aVel"><option value="0.7">Slow</option><option value="1" selected>Normal</option><option value="1.6">Fast</option></select>
-    <label for="aCalidad">Graphics</label>
-    <select id="aCalidad"><option value="alta">High (shadows)</option><option value="baja">Light (older devices)</option></select>
+    <label for="aModo" data-es="Modo">Mode</label>
+    <select id="aModo"><option value="cpu" data-es="Vos contra la computadora">You vs. the computer</option><option value="2j" data-es="Dos jugadores (mismo aparato)">Two players (same device)</option><option value="demo" data-es="Mirar: computadora contra computadora">Watch: computer vs. computer</option></select>
+    <label for="aDif" data-es="Dificultad">Difficulty</label>
+    <select id="aDif"><option value="facil" data-es="Fácil">Easy</option><option value="medio" selected data-es="Media">Medium</option><option value="dificil" data-es="Difícil (siempre la mejor jugada)">Hard (always the best move)</option></select>
+    <label for="aTurnos" data-es="Duración">Match length</label>
+    <select id="aTurnos"><option value="12" data-es="12 turnos (corta)">12 turns (short)</option><option value="20" selected data-es="20 turnos (≈ 5 minutos)">20 turns (≈ 5 minutes)</option><option value="30" data-es="30 turnos (larga)">30 turns (long)</option></select>
+    <label for="aVerpct" data-es="Mostrar siempre el %">Always show the %</label>
+    <select id="aVerpct"><option value="0" selected data-es="No (solo con el botón %)">No (only with the % button)</option><option value="1" data-es="Sí">Yes</option></select>
+    <label for="aPista" data-es="Pistas (marcar la mejor)">Hints (highlight the best)</label>
+    <select id="aPista"><option value="0" selected>No</option><option value="1" data-es="Sí">Yes</option></select>
+    <label for="aVel" data-es="Velocidad de la animación">Animation speed</label>
+    <select id="aVel"><option value="0.7" data-es="Lenta">Slow</option><option value="1" selected data-es="Normal">Normal</option><option value="1.6" data-es="Rápida">Fast</option></select>
+    <label for="aCalidad" data-es="Gráficos">Graphics</label>
+    <select id="aCalidad"><option value="alta" data-es="Altos (con sombras)">High (shadows)</option><option value="baja" data-es="Livianos (aparatos viejos)">Light (older devices)</option></select>
   </div>
-  <div class="fila"><button id="bAjOk" class="primario">Done</button></div>
+  <div class="fila"><button id="bAjOk" class="primario" data-es="Listo">Done</button></div>
 </div></div>
 
 <!-- Ayuda -->
 <div class="modal" id="mAyuda"><div class="caja">
-  <button class="x" data-cierra="mAyuda" aria-label="Close"></button>
-  <h2 data-ic="ayuda">How to play</h2>
-  <p>A turn-based jiu-jitsu match. You control <b>Red</b>; the computer controls <b>Green</b>. Every match starts <b>standing</b> and progresses through positions until someone gets the <b>submission</b>.</p>
-  <p>On each turn, the attacking fighter picks <b>one technique</b> available from the current position. Each technique has a <b>success rate</b> based on competition statistics, adjusted for both fighters' height, weight and strength.</p>
-  <p>If it works you move to the new position and score IBJJF points (takedown 2, sweep 2, knee on belly 2, guard pass 3, mount 4, back control 4). If it fails, you stay where you were or your opponent capitalizes. A successful <b>submission</b> wins instantly. When the turns run out, the fighter with more points wins.</p>
-  <p>The goal is to learn <b>the best move in each position</b>. After every choice, the <b>coach</b> tells you whether it was the best option and <b>why</b> (success rate, risk, and how good the resulting position is), using an expected-value calculation that looks several moves ahead, like chess for jiu-jitsu. When the opponent scores on you, the coach explains how to defend it.</p>
-  <h3>Technique symbols</h3>
-  <div class="leyenda" id="leyenda"></div>
-  <h3>Buttons</h3>
-  <div class="leyenda" id="leyendaBotones"></div>
-  <h3>Controls</h3>
-  <p>Tap a technique to perform it. Tap the <b>i</b> next to it first to read what it does and why. Drag on the mat to rotate the camera; pinch or scroll to zoom.</p>
-  <p class="peq">Success rates are a guide: they come from studies and tournament statistics (see Techniques → Sources) and from estimates where no data exists.</p>
-  <div class="fila"><button id="bAyOk" class="primario">Got it</button></div>
+  <button class="x" data-cierra="mAyuda" title="Close" data-tes="Cerrar"></button>
+  <h2 data-ic="ayuda" data-es="Cómo se juega">How to play</h2>
+  <div id="textoAyuda"></div>
+  <div class="fila"><button id="bAyOk" class="primario" data-es="Entendido">Got it</button></div>
 </div></div>
 
 <!-- Fin -->
 <div class="modal" id="mFin"><div class="caja">
-  <h2 id="finTitulo" data-ic="trofeo">Match over</h2>
+  <h2 id="finTitulo"></h2>
   <div id="finTexto"></div>
-  <div class="fila"><button id="bVerTec">Technique library</button><button id="bOtra" class="primario">Rematch</button></div>
+  <div class="fila"><button id="bVerTec" data-es="Biblioteca de técnicas">Technique library</button><button id="bOtra" class="primario" data-es="Revancha">Rematch</button></div>
 </div></div>
 
 <script src="js/three.min.js"></script>
@@ -263,11 +277,17 @@
 <script src="js/mujoco.js"></script>
 <script src="js/iconos.js"></script>
 <script src="js/datos.js"></script>
+<script src="js/tecnicas2.js"></script>
+<script src="js/es.js"></script>
+<script src="js/acciones.js"></script>
+<script src="js/reglas.js"></script>
+<script src="js/idioma.js"></script>
 <script src="js/cuerpo.js"></script>
 <script src="js/fisica.js"></script>
 <script src="js/simulador.js"></script>
 <script src="js/poses.js"></script>
 <script src="js/subs.js"></script>
+<script src="js/poses2.js"></script>
 <script src="js/juego.js"></script>
 </body>
 </html>

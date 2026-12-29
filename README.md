@@ -19,16 +19,24 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
   inverse kinematics and physics.
 - **Phone-first screen**: compact score bar, the move list at the bottom (it folds away while the fighters move),
   a symbol for every technique type, and the coach's notes with a Continue button. Menu and match history behind icons.
-- **11 positions** (standing, closed guard, open guard, half guard, side control, knee on belly, mount, back control,
-  turtle, front headlock, ashi garami) and **68 techniques**, each with its own 3D pose and animation.
+- **17 positions** (standing, body lock clinch, closed, open, half, butterfly and De la Riva guard, side control, north-south,
+  knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **223 techniques** and 147 ways to
+  hold, defend and set up.
+- **Decide what you want first**: attack, progress (or escape), defend or hold. Every position has options for both fighters.
+- **Energy**: techniques cost energy, being held down drains it, and holding a good position wears the opponent down.
+  Tired fighters attack and defend worse. Three holds in a row is stalling (2 points for the opponent).
+- **Hidden odds**: the success chance is hidden so you learn to judge it; the % button reveals it for that turn.
+- **English / Spanish** switch, including every technique and the coach.
 - **Real physics (MuJoCo)**: both bodies are simulated by [MuJoCo](https://mujoco.org), Google DeepMind's rigid-body
   engine, compiled to WebAssembly. 39 degrees of freedom per fighter, real segment masses (de Leva 1996), the normal
   adult range of motion in every joint (including ankles, neck and forearm rotation), muscles with limited torque, and
-  collisions of every segment with the mat, the opponent and the fighter's own body. The technique is only what the
+  collisions of every segment with the mat, the opponent and the fighter's own body. Hands that reach the opponent close and really hold (constraints that open under load). The technique is only what the
   fighter *tries* to do; the simulator decides what the bodies actually do. Fighters being thrown lose control and fall.
 - **How each technique moves was searched, not hand-drawn**: every way of travelling (which shoulder to roll over,
   tucking the knees, rolling as a pair...) was simulated from several starts and the best one is stored.
-- **Success rates** from studies and tournament statistics, adjusted by height, weight and strength.
+- **Success rates** from studies and tournament statistics, adjusted by height, weight, strength, energy, preparation and the opponent's defence. The published rates count
+  attempts that were already set up, so a submission without preparation is lowered. The correction was tuned by simulating
+  matches until each position ended in a submission about as often as measured (mount 8-11%, side control 3-6%, back 35-42%).
 - **IBJJF points**: takedown 2, sweep 2, knee on belly 2, guard pass 3, mount 4, back control 4.
 - **Coach**: after every decision it explains whether it was the best option and why (success rate, risk, value of the
   resulting position, computed with value iteration); when the opponent scores, it explains how to defend.
@@ -43,6 +51,11 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
   blue belts*, IJPAS 19(3). Guard pull 94%, scissor sweep 55%, back take 60%, X-guard sweep 63%, hip bump 38%.
 - The Grappling Conjecture, *The Year in No-Gi Grappling 2024*: 2,495 submission attempts (15% success); kneebar 27.2%,
   rear naked choke 25.7%, anaconda 22.7%, D'Arce 22.5%, inside heel hook 21.2%; sweeps 36%, takedowns 31%, passes 24%.
+- The Grappling Conjecture, *The Year in Nogi Grappling* 2023 and 2025: completion rates by technique and by position.
+- Lamas et al. (2024), *No-gi Brazilian jiu-jitsu: A Markovian analysis of elite-level combat dynamics*, IJSSC: back take to
+  submission attempt 0.45, the strongest transition.
+- Andreato et al. (2013), *Physiological and Technical-tactical Analysis in Brazilian Jiu-jitsu Competition*, Asian J Sports Med
+  (fatigue: lactate up, grip strength down). The energy amounts themselves are game rules.
 - IBJJF, *2023 World Championships submission breakdown*: 44.7% of submissions were chokes from the back, 21.3% armbars.
 - BJJ Heroes, IBJJF World Championship statistics 2014-2022.
 
@@ -53,6 +66,9 @@ Where no published data exists the rate is an estimate calibrated with those ave
 No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offline.
 
 - `js/datos.js`: positions, techniques, rates, tips, defenses and sources (add a technique with one `T(...)` line).
+- `js/tecnicas2.js`: six more positions and 155 more techniques, in both languages. `js/es.js`: Spanish texts of the first 68.
+- `js/acciones.js`: holding, defending and setting up. `js/reglas.js`: chances, energy and value iteration (no drawing).
+- `js/idioma.js`: language switch and help. `js/poses2.js`: poses of the new positions.
 - `js/cuerpo.js`: loads the rigged model, inverse kinematics, joint limits, drives the bones, pose blending.
 - `js/iconos.js`: SVG icons for buttons and technique types.
 - `modelos/xbot.js`: the X Bot model (glTF, base64 so it also loads from `file://`).

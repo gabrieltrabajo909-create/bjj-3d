@@ -100,6 +100,9 @@ const PARTES = ['pelvis', 'abdomen', 'pecho', 'cabeza', 'brazoi', 'antebrazoi', 
 const huesoDe = p => { const m = /^(brazo|antebrazo|mano|muslo|pierna|pie)([id])$/.exec(p); return m ? (m[2] === 'i' ? 'Left' : 'Right') + HUESO[m[1]] : HUESO[p]; };
 const clampG = (v, r) => Math.max(r[0] * DEG, Math.min(r[1] * DEG, v));
 
+// Hands that can hold the opponent: [fighter, side]
+const AGARRES = [[0, 'i'], [0, 'd'], [1, 'i'], [1, 'd']];
+
 class Simulador {
   constructor(luch) { this.construir(luch); }
 
@@ -114,6 +117,7 @@ class Simulador {
       <worldbody><geom name="tatami" type="plane" size="6 6 .1" zaxis="0 1 0" friction=".9 .01 .001" contype="1" conaffinity="0"/>
       ${cuerpos}</worldbody>
       <contact>${excl.map(([a, b]) => `<exclude body1="${a}" body2="${b}"/>`).join('')}</contact>
+      <equality>${AGARRES.map(([i, l]) => `<connect name="agarre_${i}${l}" body1="${'ab'[i]}_mano${l}" body2="${'ab'[1 - i]}_pecho" anchor="0 0 0" active="false" solref=".04 1" solimp=".5 .9 .03"/>`).join('')}</equality>
       <actuator>${act.join('')}</actuator></mujoco>`;
     this.m = MJ.MjModel.from_xml_string(this.xml);
     this.d = new MJ.MjData(this.m);
@@ -135,6 +139,8 @@ class Simulador {
       o.todo = ['pelvis', 'abdomen', 'pecho', 'hombros', 'cabeza'].map(g).concat(o.manoi, o.manod, o.piei, o.pied);
       return o;
     });
+    this.geomMano = new Set(this.geoms.flatMap(o => [o.manoi[0], o.manod[0]]));
+    this.mano = AGARRES.map(() => ({ t: 0, activo: false, mal: 0 })); this.agarrados = 0;
     this.traba = luch.map(() => ({})); this.alza = [0, 0];
     this.libre = 0;
     this.resto = 0;
@@ -195,6 +201,7 @@ class Simulador {
     this.resto -= n * h;
     refs.forEach((r, i) => { const f = this.F[i], c = this.d.ctrl; for (const k in f.act) c[f.act[k]] = r.a[k]; });
     if (n) {
+      this.agarrar(refs, n * h, ayuda);
       this.soltar(refs, n * h);
       // A leg folded under the body: lift the hips to pull it out, as anyone would
       refs.forEach((r, i) => {
@@ -208,8 +215,38 @@ class Simulador {
     const q = this.d.qpos, v = this.d.qvel; let mal = false;
     for (const f of this.F) if (!(Math.abs(q[f.raiz]) < 6 && Math.abs(q[f.raiz + 1]) < 4 && Math.abs(q[f.raiz + 2]) < 6)) mal = true;
     for (let i = 0; i < v.length; i += 7) if (!(Math.abs(v[i]) < 200)) mal = true;
-    if (mal) { this.fallas = (this.fallas || 0) + 1; MJ.mj_resetData(this.m, this.d); this.colocar(refs); }
+    if (mal) { this.fallas = (this.fallas || 0) + 1; MJ.mj_resetData(this.m, this.d); this.mano.forEach(g => { g.activo = false; g.t = 0; }); this.agarrados = 0; this.colocar(refs); }
     return n;
+  }
+
+  // Grips: a hand that reaches the place it wants on the opponent closes and really holds that body part, so pulling moves the opponent.
+  // It opens when the technique takes the hand somewhere else, when the load is more than a hand can hold, or when the fighter is falling.
+  agarrar(refs, dt, ayuda) {
+    if (Simulador.sinAgarres) return;
+    const { m, d } = this, { xpos, xquat, eq_active: act } = d;
+    AGARRES.forEach(([i, l], e) => {
+      const g = this.mano[e], b = this.F[i].cuerpo['mano' + l], X = refs[i].X['mano' + l], aca = this.posicion(i, 'mano' + l), err = X.distanceTo(aca);
+      const local = (c, p) => { const q = new THREE.Quaternion(xquat[c * 4 + 1], xquat[c * 4 + 2], xquat[c * 4 + 3], xquat[c * 4]); return p.clone().sub(V3(xpos[c * 3], xpos[c * 3 + 1], xpos[c * 3 + 2])).applyQuaternion(q.invert()); };
+      if (g.activo) {
+        const o = g.cuerpo, q = new THREE.Quaternion(xquat[o * 4 + 1], xquat[o * 4 + 2], xquat[o * 4 + 3], xquat[o * 4]);
+        const alla = g.p2.clone().applyQuaternion(q).add(V3(xpos[o * 3], xpos[o * 3 + 1], xpos[o * 3 + 2])), qb = new THREE.Quaternion(xquat[b * 4 + 1], xquat[b * 4 + 2], xquat[b * 4 + 3], xquat[b * 4]);
+        const palma = g.p1.clone().applyQuaternion(qb).add(aca), estira = palma.distanceTo(alla);
+        g.mal = err > .17 || estira > .05 || ayuda[i] < .5 ? g.mal + dt : 0;
+        if (g.mal > .08 || this.traba[i]['mano' + l]?.libre) { g.activo = false; g.t = -.35; act[e] = 0; this.agarrados--; }
+        return;
+      }
+      if (err > .1 || ayuda[i] < .9 || this.traba[i]['mano' + l]?.libre) { g.t = Math.min(g.t + dt, 0); return; }
+      // nearest part of the opponent under the palm
+      let mejor = .02, geo = -1;
+      for (const o of this.geoms[1 - i].todo) { if (this.geomMano.has(o)) continue; const D = MJ.mj_geomDistance(m, d, this.geoms[i]['mano' + l][0], o, .03, null); if (D < mejor) { mejor = D; geo = o; } }
+      g.t = geo < 0 ? Math.min(g.t + dt, 0) : g.t + dt;
+      if (g.t < .12) return;
+      const o = m.geom_bodyid[geo], sx = l === 'i' ? 1 : -1, qb = new THREE.Quaternion(xquat[b * 4 + 1], xquat[b * 4 + 2], xquat[b * 4 + 3], xquat[b * 4]);
+      const palma = V3(sx * .07, 0, 0).applyQuaternion(qb).add(aca);
+      g.p1 = local(b, palma); g.p2 = local(o, palma); g.cuerpo = o; g.activo = true; g.mal = 0;
+      const N = m.eq_data.length / AGARRES.length;
+      m.eq_obj2id[e] = o; m.eq_data.set([g.p1.x, g.p1.y, g.p1.z, g.p2.x, g.p2.y, g.p2.z], e * N); act[e] = 1; this.agarrados++;
+    });
   }
 
   // Real grapplers free a trapped leg by wiggling around the other body; the simulated ones cannot plan that.
@@ -304,7 +341,7 @@ class Simulador {
     for (let j = 0; j < this.m.njnt; j++) { if (r[2 * j] === r[2 * j + 1]) continue; const e = Math.max(r[2 * j] - q[a[j]], q[a[j]] - r[2 * j + 1]); if (e > lim) { lim = e; cual = nom(3, j); } }
     const err = refs.map((f, i) => ['pelvis', 'pecho', 'manoi', 'manod', 'piei', 'pied'].map(p => p + ' ' + Math.round(100 * f.X[p].distanceTo(this.posicion(i, p)))).join(' '));
     let vmax = 0; for (const v of this.d.qvel) vmax = Math.max(vmax, Math.abs(v));
-    return `pen ${(-pen * 100).toFixed(1)}cm ${quien} | rom ${(lim / DEG).toFixed(1)}° ${cual} | con ${nc} | v ${vmax.toFixed(1)} | T: ${err[0]} | B: ${err[1]}`;
+    return `agarres ${this.agarrados} pen ${(-pen * 100).toFixed(1)}cm ${quien} | rom ${(lim / DEG).toFixed(1)}° ${cual} | con ${nc} | v ${vmax.toFixed(1)} | T: ${err[0]} | B: ${err[1]}`;
   }
 
   posicion(i, parte) { const j = this.F[i].cuerpo[parte] * 3, x = this.d.xpos; return V3(x[j], x[j + 1], x[j + 2]); }

@@ -25,6 +25,11 @@ const ICONOS = {
   transicion: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>',
   guardia: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
   control: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  subir: '<path d="M4 18l6-6 4 4 6-9"/><path d="M15 7h5v5"/>',
+  reloj: '<path d="M7 3h10M7 21h10M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/>',
+  rayo: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  engranar: '<path d="M4 12h5M15 12h5"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5"/>',
+  ojo: '<path d="M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/>',
   pierna: '<path d="M9 3l1 8-3 6 1 4h8l-1-2-4-1 3-6-1-9"/>',
 };
 const TIPOS = {
@@ -38,6 +43,9 @@ const TIPOS = {
   'Guard':       { ic: 'guardia',    color: '#90be6d' },
   'Control':     { ic: 'control',    color: '#f9c74f' },
   'Leg attack':  { ic: 'pierna',     color: '#ff7f51' },
+  'Setup':       { ic: 'engranar',   color: '#f7aef8' },
+  'Defend':      { ic: 'escudo2',    color: '#4cc9f0' },
+  'Hold':        { ic: 'reloj',      color: '#c8b6ff' },
 };
 function icono(nombre, clase = 'ic') {
   return `<svg class="${clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[nombre] || ''}</svg>`;

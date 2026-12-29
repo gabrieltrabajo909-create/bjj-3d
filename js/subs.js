@@ -46,8 +46,8 @@ Object.assign(POSES, {
       mi: { f: 'o:pelvis', p: [0, .1, -.13] },
     },
     T: {
-      raiz: { p: [0, .42, .5], r: [70, 180, 0] }, col: [22, 0, 0], cue: [20, 0, 0],
-      pi: { f: 'rodilla', ab: 20, pie: 0 }, pd: { f: 'rodilla', ab: 20, pie: 0 },
+      raiz: { p: [.08, .4, .66], r: [80, 180, 0] }, col: [18, 0, 0], cue: [10, 0, 0],
+      pi: { f: 'rodilla', ab: 30, pie: 0 }, pd: { f: 'rodilla', ab: 30, pie: 0 },
       md: { f: 'o:pelvis', p: [-.16, -.1, .13] }, mi: { f: 'suelo', p: [.2, .05, .35], polo: [.6, -.3, -.7] },
     },
   }),
