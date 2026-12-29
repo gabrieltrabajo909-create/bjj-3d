@@ -139,11 +139,18 @@ class Fotos {
     this.cam.aspect = W / H; this.cam.updateProjectionMatrix();
     // as close as possible with everybody inside
     const esq = []; this.l.forEach(L => { for (const b of ['Head', 'Hips', 'LeftHand', 'RightHand', 'LeftToeBase', 'RightToeBase', 'LeftLeg', 'RightLeg', 'Spine2']) if (L.B[b]) esq.push(L.B[b].getWorldPosition(new THREE.Vector3())); });
-    let D = 1.6; for (; D < 7; D += .15) { this.cam.position.copy(m).addScaledVector(dir, D); this.cam.lookAt(m); this.cam.updateMatrixWorld(true); if (esq.every(p => { const q = p.clone().project(this.cam); return Math.abs(q.x) < .84 && Math.abs(q.y) < .8; })) break; }
-    const r = this.r, pr = r.getPixelRatio(), som = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
-    r.setViewport(0, 0, W / pr, H / pr); r.setScissor(0, 0, W / pr, H / pr); r.setScissorTest(true); r.render(this.esc, this.cam);
-    const o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').drawImage(cv, 0, cv.height - H, W, H, 0, 0, W, H);
-    r.setScissorTest(false); const t = r.getSize(new THREE.Vector2()); r.setViewport(0, 0, t.x, t.y); r.shadowMap.autoUpdate = som;
+    let D = 1.6; for (; D < 7; D += .15) { this.cam.position.copy(m).addScaledVector(dir, D); this.cam.lookAt(m); this.cam.updateMatrixWorld(true); if (esq.every(p => { const q = p.clone().project(this.cam); return Math.abs(q.x) < .78 && Math.abs(q.y) < .7; })) break; }
+    const o = this.tomar(W, H);
     const u = o.toDataURL('image/jpeg', .82); this.cache.set(c.id, u); c.img.src = u;
+  }
+  // Draws the little scene in a corner of the main canvas and copies it (the main drawing covers it in the same frame)
+  tomar(W, H) {
+    const r = this.r, cv = r.domElement, pr = r.getPixelRatio(), som = r.shadowMap.autoUpdate, o = this.lienzo || (this.lienzo = document.createElement('canvas'));
+    const f = Math.min(1, cv.width / W, cv.height / H), w = Math.floor(W * f), h = Math.floor(H * f);
+    r.shadowMap.autoUpdate = false; r.setViewport(0, 0, w / pr, h / pr); r.setScissor(0, 0, w / pr, h / pr); r.setScissorTest(true); r.render(this.esc, this.cam);
+    if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+    o.getContext('2d').drawImage(cv, 0, cv.height - h, w, h, 0, 0, W, H);
+    r.setScissorTest(false); const t = r.getSize(new THREE.Vector2()); r.setViewport(0, 0, t.x, t.y); r.shadowMap.autoUpdate = som;
+    return o;
   }
 }

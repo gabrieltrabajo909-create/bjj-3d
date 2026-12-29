@@ -140,7 +140,7 @@ let reloj = performance.now();
 Simulador.sinAgarres = params.has('sinagarres');
 const sim = MJ ? new Simulador(luch) : null;
 // Numbers on the grips, pictures of the destinations and the angle of the camera (agarres.js)
-const marcas = new Marcas(escena), fotos = new Fotos(renderer, personajes);
+const marcas = new Marcas(escena), fotos = new Fotos(renderer, personajes), video = MJ ? new Video(fotos) : null;
 let agarresDe = null, agarresAhora = [], quietos = 0, vistaMeta = null, vistaPos = '';
 controles.addEventListener('start', () => { vistaMeta = null; });
 const verAgarres = () => { if (agarresDe !== actual) { agarresDe = actual; agarresAhora = contactos(actual, typeof estado === 'object' && estado && estado.top != null ? estado.top : 0); } return agarresAhora; };
@@ -229,8 +229,9 @@ function bucle() {
     if (k >= 1) { actual = tw.destino.map(copiarEst); tweens.shift(); tw.res(); }
   }
   const tiempo = ahora / 1000;
+  const viendo = video && video.abierto && !tweens.length;   // while a video plays, the match rests
   const cmd = [];
-  for (let i = 0; i < 2; i++) {
+  if (!viendo) for (let i = 0; i < 2; i++) {
     const e = copiarEst(actual[i]);
     e.col[0] += Math.sin(tiempo * 1.7 + i * 2) * 1.6;           // respiración
     e.cue[1] += Math.sin(tiempo * .6 + i) * 3;
@@ -241,9 +242,8 @@ function bucle() {
     }
     cmd.push(sim ? e : copiarEst(inercia[i].paso(e, dt, personajes[i].peso)));
   }
-  const J = resolverContactos(cmd, luch);
-  for (let i = 0; i < 2; i++) luch[i].aplicar(cmd[i], J[i]);
-  if (sim) { sim.paso(referencias(cmd), dt, ayuda); sim.dibujar(); }
+  if (!viendo) { const J = resolverContactos(cmd, luch); for (let i = 0; i < 2; i++) luch[i].aplicar(cmd[i], J[i]); }
+  if (sim && !viendo) { sim.paso(referencias(cmd), dt, ayuda); sim.dibujar(); }
   // La cámara sigue suavemente el centro de los dos cuerpos
   const centro = luch[0].B.Spine2.getWorldPosition(V3()).add(luch[1].B.Spine2.getWorldPosition(V3())).multiplyScalar(.5);
   centro.y = Math.max(.25, Math.min(1, centro.y * .8));
@@ -262,7 +262,7 @@ function bucle() {
   controles.update();
   encuadre();
   pintarMarcas();
-  if (!tweens.length) fotos.una();
+  if (viendo) { video.cuadro(dt); pintarControles(); } else if (!tweens.length) fotos.una();
   renderer.render(escena, camara);
   requestAnimationFrame(bucle);
 }
@@ -376,10 +376,28 @@ const nomF = i => { const n = personajes[i].nombre; return n === 'Red' || n === 
 const pct = p => Math.round(p * 100) + '%';
 const P = (t, i) => prob(t, i, estado, personajes), Q = (t, i) => calidad(t, i, estado, personajes);
 
-function nuevoCombate() {
+// ---------- Practice: progress in every position and role ----------
+let progreso = leer('progreso', {});   // { 'media/bot': [decisions, very good or better] }
+const anotarProgreso = (st, i, buena) => { if (AUTO || !humano(i)) return; const k = st.pos + '/' + rolEn(st.pos, st.top, i), v = progreso[k] || (progreso[k] = [0, 0]); v[0]++; if (buena) v[1]++; guardar('progreso', progreso); };
+// The place where the decisions are worst (at least 5 of them, less than 60% good)
+function masDebil() { const l = Object.entries(progreso).filter(([, v]) => v[0] >= 5 && v[1] / v[0] < .6).sort((a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0])[0]; return l ? l[0] : null; }
+const nombreLugar = k => { const [p, rol] = k.split('/'); return nomP(p) + (rol === 'n' ? '' : ` (${rol === 'top' ? tr('top', 'arriba') : tr('bottom', 'abajo')})`); };
+function pintarPractica() {
+  const d = masDebil(), boton = (p, rol) => {
+    const k = p + '/' + rol, v = progreso[k], x = v ? v[1] / v[0] : 0, n = rol === 'n' ? tr('Start here', 'Empezar acá') : rol === 'top' ? tr('On top', 'Arriba') : tr('On the bottom', 'Abajo');
+    return `<button data-pos="${p}" data-rol="${rol}">${n} <small>${v ? `${v[1]}/${v[0]}` : ''}</small>${v ? `<span class="barrita"><i style="width:${x * 100}%;background:${colorPct(x)}"></i></span>` : ''}</button>${k === d ? `<span class="debil">${tr('Work on this one', 'Trabajá en esta')}</span>` : ''}`;
+  };
+  $('listaPract').innerHTML = Object.keys(POSICIONES).map(p => `<div class="pr"><div class="im"><img alt="" data-clave="${p}" data-top="0"></div><div class="tx"><b>${nomP(p)}</b>${(POSICIONES[p].neutral ? ['n'] : ['top', 'bot']).map(r => boton(p, r)).join('')}</div></div>`).join('');
+  $('listaPract').querySelectorAll('button').forEach(b => b.onclick = () => { if (ocupado) return; cerrar('mPract'); nuevoCombate({ pos: b.dataset.pos, top: b.dataset.rol === 'n' ? null : b.dataset.rol === 'top' ? 0 : 1 }); });
+  pedirFotos($('listaPract'));
+}
+
+let inicioPelea = null;
+function nuevoCombate(desde = null) {
   tweens = []; golpeteo = null;
   if (sim && !AUTO) { actual = estPose('pie', 0); sim.listo = false; }
   estado = { pos: 'pie', top: null, en: [100, 100], marca: [0, 0], quieto: [0, 0], turno: 0, activo: 0, pts: [0, 0], fin: false, dec: { total: 0, mejor: 0, buenas: 0 }, hist: [], lecciones: [], log: [] };
+  inicioPelea = desde; if (desde) { estado.pos = desde.pos; estado.top = desde.top; }
   if (params.get('pos')) { estado.pos = params.get('pos'); estado.top = params.get('yo') === 'bot' ? 1 : 0; estado.en = (params.get('en') || '100,100').split(',').map(Number); actual = estPose(estado.pos, estado.top); }   // test hook: ?pos=montada&yo=bot&en=40,80
   calcularValores(personajes);
   animar(estPose(estado.pos, estado.top), .9).then(() => {});
@@ -447,13 +465,13 @@ function pintarTurno(i, ops) {
   for (const t of lista) {
     const p = P(t, i), w = document.createElement('div');
     w.className = 'opw' + (t === mejor ? ' pista' : '');
-    w.innerHTML = `<div class="f0"><button class="op">${destinoDe(t, i, true) ? `<span class="mini" style="--c:${(TIPOS[t.tipo] || {}).color || '#4cc9f0'}"><img alt="">${iconoTipo(t.tipo)}</span>` : iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${nomT(t)}</span>
+    w.innerHTML = `<div class="f0"><button class="op">${destinoDe(t, i, true) ? `<span class="mini" style="--c:${(TIPOS[t.tipo] || {}).color || '#4cc9f0'}"><img alt="">${iconoTipo(t.tipo)}<span class="play">${icono('ver')}</span></span>` : iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${nomT(t)}</span>
         <span class="sub"><span class="gasto" title="${tr('Energy it costs', 'Energía que gasta')}">${icono('rayo')}${t.clase === 'hold' || t.clase === 'esperar' ? '+' : costo(t)}</span> · ${nomTipo(t.tipo)}${t.pts ? ' · +' + t.pts : ''}${t.clase ? '' : ' · ' + textoResultado(t, i)}</span></span>
         ${verPct ? `<span class="pctc"><span class="pct">${pct(p)}</span><span class="barrita"><i style="width:${p * 100}%;background:${colorPct(p)}"></i></span></span>` : ''}</button>
-      <button class="mas" title="${tr('What is it?', '¿Qué es?')}" aria-label="${tr('Details', 'Detalles')}">${icono('info')}</button></div>
-      <div class="det"></div>`;
-    w.querySelector('.op').onclick = () => jugar(i, t);
-    w.querySelector('.mas').onclick = () => { const d = w.querySelector('.det'); d.innerHTML = detalle(t, i); d.classList.toggle('ver'); pedirFotos(d); if (d.classList.contains('ver')) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+      <button class="mas" title="${tr('What is it?', '¿Qué es?')}" aria-label="${tr('Details', 'Detalles')}">${icono('info')}</button></div>`;
+    // the picture (or the i) opens the video and the explanation; the rest of the button does the move
+    w.querySelector('.op').onclick = e => e.target.closest('.mini') ? abrirTecnica(t, i, true) : jugar(i, t);
+    w.querySelector('.mas').onclick = () => abrirTecnica(t, i, true);
     cont.appendChild(w);
     const mini = w.querySelector('.mini img'), D = mini && destinoDe(t, i, true); if (D) fotos.pedir(mini, D.clave, D.top);
   }
@@ -465,31 +483,101 @@ function destinoDe(t, i, exito) {
   const r = resultado(t, i, exito, estado); return POSTURAS[r.pos] ? { clave: r.pos, top: r.top, donde: dondeQueda(r, i) } : null;
 }
 const pedirFotos = d => d.querySelectorAll('img[data-clave]').forEach(g => fotos.pedir(g, g.dataset.clave, +g.dataset.top));
-function fichaFotos(t, i) {
-  const una = (D, color, tit) => D ? `<figure class="foto" style="--c:${color}"><div><img alt="" data-clave="${D.clave}" data-top="${D.top ?? 0}"></div><figcaption><b>${tit}</b>${D.donde}</figcaption></figure>` : '';
-  const si = destinoDe(t, i, true), no = destinoDe(t, i, false); if (!si) return '';
-  const [r1, r2] = Object.keys(POSTURAS[si.clave]), est = []; est[si.top ?? 0] = { enl: enlacesDe(si.clave, r1).map(e => ({ e, w: 1 })) }; est[1 - (si.top ?? 0)] = { enl: enlacesDe(si.clave, r2).map(e => ({ e, w: 1 })) };
-  const cs = contactos(est, i).filter(c => c.i === i);
-  return `<div class="fotos">${una(si, 'var(--bien)', tr('If it works', 'Si sale'))}${una(no, 'var(--mal)', tr('If it fails', 'Si falla'))}</div>` + (cs.length ? `<p><b>${tr('Your grips there', 'Tus agarres ahí')}:</b></p>${cs.map(c => `<div class="ag"><i class="punto" style="background:${personajes[i].color};margin-top:4px"></i>${tr(...c.txt)}</div>`).join('')}` : '');
-}
-// What a technique is, in the current moment
-function detalle(t, i) {
-  let h = `${fichaFotos(t, i)}<p>${descT(t)}</p><p><b>${tr('Why use it', 'Para qué sirve')}:</b> ${tipT(t)}</p>`;
-  if (!t.clase) h += `<p><b>${tr('If it works', 'Si sale')}:</b> ${dondeQueda(resultado(t, i, true, estado), i)}${t.pts ? ` (+${t.pts} ${tr('points', 'puntos')})` : ''}. <b>${tr('If it fails', 'Si falla')}:</b> ${t.fallo ? dondeQueda(resultado(t, i, false, estado), i) : tr('the position does not change', 'la posición no cambia')}.</p>`;
-  if (verPct) { const f = factores(t, i); if (f.length) h += `<p><b>${tr('What changes the chance now', 'Qué cambia la probabilidad ahora')}:</b> ${f.join('; ')}.</p>`; }
-  if (!t.clase) h += `<p class="peq">${tr('Source', 'Fuente')}: ${FUENTES[t.src].corto === 'Estimate' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`;
-  return h;
-}
-function factores(t, i) {
-  const f = [], g = grupo(t), my = estado.marca[i], el = estado.marca[1 - i];
+// Everything that moves the chance right now, with how much it moves it (log-odds): [weight, English, Spanish]
+function factores(t, i, st = estado) {
+  const f = [], g = grupo(t), my = st.marca[i], el = st.marca[1 - i];
   if (!g) return f;
-  if (estado.en[i] < 60) f.push(tr('you are tired (lower)', 'estás cansado (baja)'));
-  if (estado.en[1 - i] < 60) f.push(tr('the opponent is tired (higher)', 'el rival está cansado (sube)'));
-  if (g === 'sub') { f.push(my === M.prepSub ? tr('you set it up (higher)', 'la preparaste (sube)') : tr('it is not set up (lower)', 'no está preparada (baja)')); if (el === M.defSub) f.push(tr('the opponent is defending it (much lower)', 'el rival la está defendiendo (baja mucho)')); }
-  else { if (my === M.prepPos) f.push(tr('you set it up (higher)', 'lo preparaste (sube)')); if (el === M.defPos) f.push(tr('the opponent is blocking it (much lower)', 'el rival lo está bloqueando (baja mucho)')); if (el === M.hold) f.push(tr('the opponent is settled (a bit lower)', 'el rival está acomodado (baja un poco)')); }
-  const b = baseLogit(t, i, personajes) - Math.log(t.p / (1 - t.p));
-  if (Math.abs(b) > .08) f.push(b > 0 ? tr('your body helps (higher)', 'tu físico ayuda (sube)') : tr('the opponent\'s body helps them (lower)', 'el físico del rival lo ayuda (baja)'));
-  return f;
+  const cy = -CANSA * (1 - st.en[i] / 100), cr = CANSA * (1 - st.en[1 - i] / 100);
+  if (cy < -.35) f.push([cy, 'You are tired: the grips open and the movement arrives late.', 'Estás cansado: los agarres se abren y el movimiento llega tarde.']);
+  if (cr > .35) f.push([cr, 'The opponent is tired and reacts late.', 'El rival está cansado y reacciona tarde.']);
+  if (g === 'sub') {
+    const frio = FRIO[t.desde[0]] ?? .7;
+    if (my === M.prepSub) f.push([.6, 'You set it up first: the arm or the neck is already half won.', 'La preparaste antes: el brazo o el cuello ya están medio ganados.']);
+    else if (frio > .3) f.push([-frio, 'It is not set up: the opponent still has the arms in and the neck hidden.', 'No está preparada: el rival todavía tiene los brazos adentro y el cuello escondido.']);
+    if (el === M.defSub) f.push([-1.4, 'The opponent is already defending submissions.', 'El rival ya está defendiendo las sumisiones.']);
+  } else {
+    if (my === M.prepPos) f.push([.8, 'You set it up first: the balance is already broken.', 'Lo preparaste antes: el equilibrio ya está roto.']);
+    if (el === M.defPos) f.push([-1.2, 'The opponent is already blocking changes of position.', 'El rival ya está bloqueando los cambios de posición.']);
+    if (el === M.hold) f.push([-.35, 'The opponent is settled and heavy.', 'El rival está acomodado y pesado.']);
+  }
+  const a = personajes[i], b = personajes[1 - i];
+  for (const [k, dif, en, es] of [['f', (a.fuerza - b.fuerza) / 3, ['You are stronger, and here strength helps.', 'The opponent is stronger, and here strength counts.'], ['Tenés más fuerza, y acá la fuerza ayuda.', 'El rival tiene más fuerza, y acá la fuerza cuenta.']],
+    ['w', (a.peso - b.peso) / 20, ['Your weight is the right one for this.', 'The difference in weight works against you here.'], ['Tu peso te sirve para esto.', 'La diferencia de peso te juega en contra acá.']],
+    ['h', (a.altura - b.altura) / 15, ['Your height helps: the length of arms and legs matters here.', 'The difference in height works against you here.'], ['Tu altura ayuda: acá importa el largo de brazos y piernas.', 'La diferencia de altura te juega en contra acá.']]]) { const x = (t.m[k] || 0) * dif; if (Math.abs(x) > .06) f.push([x, en[x > 0 ? 0 : 1], es[x > 0 ? 0 : 1]]); }
+  return f.sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]));
+}
+const factoresHTML = f => f.map(([x, en, es]) => `<div class="${x > 0 ? 'mas_' : 'menos_'}"><span>${tr(en, es)}</span></div>`).join('');
+
+// ---------- The page of a technique: video, why it can work, where it goes ----------
+let ficha = null; if (video) video.control = control;
+const lee = (tit, html, abierto = false) => html ? `<details class="lee" ${abierto ? 'open' : ''}><summary>${tit}</summary>${html}</details>` : '';
+// st: situation in which it is explained · jugable: shows the "Do it" button
+function abrirTecnica(t, i, jugable, st = estado, exito = true) {
+  st = { pos: st.pos, top: st.top, en: [...st.en], marca: [...st.marca], quieto: [...st.quieto] };
+  ficha = { t, i, st, jugable, exito }; pintarFicha(); abrir('mTec'); document.querySelector('#mTec .rolla').scrollTop = 0; ponerVideo();
+}
+function destinoEn(t, i, exito, st) {
+  if (t.clase) return null;
+  if (exito && t.a === 'SUB') return t.anim && POSTURAS[t.anim] ? { clave: t.anim, top: topDe(t, i, st.top) } : null;
+  const r = resultado(t, i, exito, st); return { clave: r.pos, top: r.top };
+}
+function pintarFicha() {
+  if (!ficha) return;
+  const { t, i, st, jugable } = ficha, rol = rolEn(st.pos, st.top, i), si = destinoEn(t, i, true, st), sub = t.a === 'SUB';
+  $('tecTit').innerHTML = `${iconoTipo(t.tipo)}<span>${nomT(t)}</span>`;
+  $('vSel').innerHTML = t.clase ? '' : [[true, 'var(--bien)', tr('If it works', 'Si sale')], [false, 'var(--mal)', tr('If it fails', 'Si falla')]].map(([k, c, n]) => `<button data-k="${k ? 1 : ''}" class="${k === ficha.exito ? 'on' : ''}" style="--c:${c}">${n}</button>`).join('');
+  $('vSel').querySelectorAll('button').forEach(b => b.onclick = () => { ficha.exito = !!b.dataset.k; pintarFicha(); ponerVideo(); });
+  const cs = si ? contactosDe(si).filter(c => c.i === i) : [], f = factores(t, i, st), r = !sub && si ? resultado(t, i, true, st) : null;
+  const abiertas = [...$('tecTexto').querySelectorAll('.lee')].map(d => d.open);
+  $('tecTexto').innerHTML = `<p style="margin:10px 0">${descT(t)}</p>` +
+    (t.clase ? '' : `<p style="margin:0 0 10px"><b>${tr('If it works', 'Si sale')}:</b> ${sub ? tr('you win the match', 'ganás la pelea') : dondeQueda(r, i)}${t.pts ? ` (+${t.pts} ${tr('points', 'puntos')})` : ''}. <b>${tr('If it fails', 'Si falla')}:</b> ${t.fallo ? dondeQueda(resultado(t, i, false, st), i) : tr('the position does not change', 'la posición no cambia')}.</p>`) +
+    (verPct && jugable ? `<p style="margin:0 0 10px"><b>${tr('Chance now', 'Probabilidad ahora')}:</b> ${pct(P(t, i))}</p>` : '') +
+    lee(tr('Why it can work, or not', 'Por qué puede salir o no'), `<p>${tipT(t)}</p>${jugable ? factoresHTML(f) || (t.clase ? '' : `<p>${tr('Right now nothing helps or hurts it much.', 'En este momento nada la ayuda ni la perjudica mucho.')}</p>`) : ''}${t.clase ? '' : `<p><b>${tr('How they stop it', 'Cómo te la frenan')}:</b> ${defT(t)}</p><p class="peq">${tr('Source of the success rate', 'Fuente de la probabilidad')}: ${t.src === 'EST' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`}`) +
+    lee(tr('Grips at the end', 'Agarres al final'), cs.map(c => `<div class="ag"><span class="num" style="--c:${personajes[i].color}">${c.k + 1}</span>${tr(...c.txt)}</div>`).join('')) +
+    lee(`${tr('The position now', 'La posición ahora')}: ${nomP(st.pos)}`, guiaHTML(st.pos, rol)) +
+    (r && r.pos !== st.pos ? lee(`${tr('Where you go', 'A dónde vas')}: ${nomP(r.pos)}`, guiaHTML(r.pos, rolEn(r.pos, r.top, i))) : '');
+  if (abiertas.length) $('tecTexto').querySelectorAll('.lee').forEach((d, k) => { d.open = !!abiertas[k]; });
+  $('bHacer').style.display = jugable ? '' : 'none'; $('bHacer').textContent = tr('Do it', 'Hacer') + ': ' + nomT(t);
+}
+function contactosDe(D) {
+  const [r1, r2] = Object.keys(POSTURAS[D.clave]), T = D.top ?? 0, est = [];
+  est[T] = { enl: enlacesDe(D.clave, r1).map(e => ({ e, w: 1 })) }; est[1 - T] = { enl: enlacesDe(D.clave, r2).map(e => ({ e, w: 1 })) };
+  return contactos(est, ficha ? ficha.i : 0).map((c, k) => ({ ...c, k }));
+}
+// The same steps that the match uses (see jugar), for the second pair of fighters
+function ponerVideo() {
+  if (!video) { document.querySelector('.vid').style.display = 'none'; return; }
+  const { t, i, st, exito } = ficha, ini = estPose(st.pos, st.top), pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ plan: e => trayecto(e, dest(e), camino || { ...NORMAL, arco }, i), dur, extra: 0, ...o });
+  const vuelve = () => estPose(st.pos, st.top);
+  if (t.clase) a(e => gesto(t, i, e, st), .8, 0, null, { extra: 1 });
+  else {
+    const D = destinoEn(t, i, true, st), dest = () => D ? estPose(D.clave, D.top) : vuelve();
+    for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);
+    if (exito) a(dest, t.claves.length ? 1.1 : 1.5, .14, t.camino, { tec: t, exacto: true, extra: 1.2 });
+    else {
+      const r = resultado(t, i, false, st), mueve = r.pos !== st.pos || r.top !== st.top;
+      if (!t.claves.length) a(e => { const d = alinear(dest(), e); return e.map((x, k) => mezclar(x, d[k], t.a === 'SUB' ? .6 : .45, 0)); }, .8, .1);
+      a(() => estPose(r.pos, r.top), mueve ? 1.3 : .9, .1, mueve ? t.caminoF : null, { exacto: true, extra: 1.2 });
+    }
+  }
+  const fin = t.clase ? null : destinoEn(t, i, exito, st);
+  video.contactos = fin && POSTURAS[fin.clave] ? contactosDe(fin) : null;
+  document.querySelector('.vid').classList.add('carga'); video.abrir($('vCanvas'), ini, pasos, i);
+}
+function pintarControles() {
+  if (!video.listo) return;
+  document.querySelector('.vid').classList.remove('carga');
+  if (!pintarControles.arrastra) $('vBarra').value = Math.round(video.avance * 1000);
+  const { t, i, st, exito } = ficha, r = resultado(t, i, exito, st), fin = video.avance > .97, txt = fin && !t.clase ? (r.sub ? nomT(t) : nomP(r.pos)) : video.avance < .12 ? nomP(st.pos) : '';
+  if ($('vPie').textContent !== txt) $('vPie').textContent = txt;
+  const ic = video.pausa ? 'ver' : 'pausa'; if ($('vPausa').dataset.ic !== ic) { $('vPausa').dataset.ic = ic; $('vPausa').innerHTML = icono(ic); }
+}
+function abrirPosicion() {
+  const i = humano(estado.activo) ? estado.activo : 0, T = estado.top ?? 0;
+  $('posTit').innerHTML = nomP(estado.pos); ficha = null;
+  $('posTexto').innerHTML = `<figure class="foto" style="--c:var(--borde)"><div><img alt="" data-clave="${estado.pos}" data-top="${T}"></div></figure>` + guiaHTML(estado.pos, rolDe(i)) +
+    `<h3>${tr('Who holds what', 'Quién agarra qué')}</h3>` + listaAgarres(verAgarres(), j => personajes[j].color, nomF);
+  pedirFotos($('posTexto')); abrir('mPos');
 }
 
 function textoResultado(t, i) {
@@ -497,6 +585,7 @@ function textoResultado(t, i) {
   const r = resultado(t, i, true, estado);
   return '→ ' + nomP(r.pos) + (POSICIONES[r.pos].neutral ? '' : r.top === i ? tr(' (top)', ' (arriba)') : tr(' (bottom)', ' (abajo)'));
 }
+const dondeQuedaCorto = (r, i) => r.sub ? tr('to win', 'para ganar') : '→ ' + nomP(r.pos);
 function dondeQueda(r, i) {
   if (r.sub) return tr('you win by submission', 'ganás por sumisión');
   const n = nomP(r.pos); return POSICIONES[r.pos].neutral ? n : `${n} (${rolP(r.pos, r.top === i ? 'top' : 'bot')})`;
@@ -530,11 +619,14 @@ function panelEstado(est, ic, titulo) {
   $('panelTitulo').textContent = titulo;
 }
 // Shows what just happened plus the coach's notes, and waits for "Continue" (or a short pause when nobody needs to read it).
+const ICC = { def: 'escudo2', coach: 'coach', porque: 'mal' };
 function panelResultado(i, t, exito, titulo, linea, coach, final = false) {
   repintarPanel = () => {
     panelEstado('resultado', `<span class="gran ${exito ? 'bien' : 'mal'}">${icono(exito ? 'ok' : 'mal')}</span>`, titulo());
     $('resCoach').innerHTML = `<p class="peq" style="display:flex;gap:8px;align-items:center;margin:0 0 4px">${iconoTipo(t.tipo, 'ict chico')}<span>${nomF(i)} · ${linea()}</span></p>` +
-      coach.map(([k, h]) => `<div class="bloque ${k}">${icono(k === 'def' ? 'escudo2' : 'coach')}<div>${h()}</div></div>`).join('');
+      coach.map(([k, h]) => `<div class="bloque ${k}">${icono(ICC[k])}<div>${h()}</div></div>`).join('');
+    $('bRepe').innerHTML = icono('ver') + tr('Watch it again', 'Verlo de nuevo'); $('bRepe').onclick = panelResultado.repe;
+    $('resCoach').querySelectorAll('[data-mejor]').forEach(b => b.onclick = () => panelResultado.otra(b.dataset.mejor));
     $('bSeguir').textContent = final ? tr('See the result', 'Ver el resultado') : tr('Continue', 'Seguir');
   };
   repintarPanel();
@@ -557,6 +649,7 @@ function evaluar(i, t) {
   estado.dec.total++;
   if (dif < .12) estado.dec.mejor++;
   if (dif < .9) estado.dec.buenas++;
+  anotarProgreso(estado, i, dif < .9);
   const nota = () => dif < .12 ? tr('Best option in this moment!', '¡La mejor opción en este momento!') : dif < .9 ? tr(`Very good (number ${puesto} of ${n}).`, `Muy buena (número ${puesto} de ${n}).`)
     : dif < 2.2 ? tr(`Okay (number ${puesto} of ${n}).`, `Aceptable (número ${puesto} de ${n}).`) : tr(`Poor choice (number ${puesto} of ${n}).`, `Mala elección (número ${puesto} de ${n}).`);
   return { nota, mejor, yo, dif, lista };
@@ -580,14 +673,36 @@ function explicar(i, t, ev) {
   };
   if (ev.dif >= 2.2) estado.lecciones.push(() => tr(`In ${nomP(pos).toLowerCase()}, <b>${nomT(m)}</b> was better than ${nomT(t)}${razones()[0] ? ': ' + razones()[0] : ''}.`, `En ${nomP(pos).toLowerCase()}, <b>${nomT(m)}</b> era mejor que ${nomT(t)}${razones()[0] ? ': ' + razones()[0] : ''}.`));
   return () => {
-    const s = [`<b>${ev.nota()}</b>`];
-    if (ev.dif < .12) s.push(tipT(t));
+    const mas = [], otra = ev.dif >= .12;
+    if (!otra) mas.push(tipT(t));
     else {
-      s.push(tr('Better was', 'Era mejor') + ` <b>${nomT(m)}</b> (${pct(ev.mejor.p)}${m.clase ? '' : ' → ' + dondeQueda(okM, i)}). ${tipT(m)}`);
-      const r = razones(); if (r.length) s.push(tr('Why: ', 'Por qué: ') + r.join('; ') + '.');
+      const r = razones(); if (r.length) mas.push(tr('Why: ', 'Por qué: ') + r.join('; ') + '.');
+      mas.push(`<b>${nomT(m)}:</b> ${tipT(m)}`);
+      if (enJ < 35 && grupo(m) === 'sub') mas.push(tr('They are tired: now is the time to finish.', 'Está cansado: es el momento de finalizar.'));
     }
-    if (ev.dif >= .12 && enJ < 35 && grupo(m) === 'sub') s.push(tr('They are tired: now is the time to finish.', 'Está cansado: es el momento de finalizar.'));
-    return s.join(' ');
+    return `<b>${ev.nota()}</b>` + (otra ? ` ${tr('Better was', 'Era mejor')} <b>${nomT(m)}</b> (${pct(ev.mejor.p)}${m.clase ? '' : ' ' + dondeQuedaCorto(okM, i)}).` : '') +
+      `<details class="leer"><summary>${tr('Read why', 'Leer por qué')}</summary>${mas.map(x => `<p>${x}</p>`).join('')}</details>` + (otra ? `<button class="chico" data-mejor="${m.id}">${icono('ver')}${tr('Watch the better move', 'Ver la mejor opción')}</button>` : '');
+  };
+}
+
+// Why it did not work: what was against it in that moment, what the opponent did, and what would have helped, with numbers.
+function porQueFallo(i, t, p) {
+  const st = { ...estado, en: [...estado.en], marca: [...estado.marca], quieto: [...estado.quieto] }, g = grupo(t), f = factores(t, i, st).filter(x => x[0] < -.15).slice(0, 3);
+  const con = c => prob(t, i, { ...st, en: c.en || st.en, marca: c.marca || st.marca }, personajes), par = (a, b) => i ? [b, a] : [a, b], mejoras = [];
+  if (g) {
+    const prep = opcionesPara(st.pos, rolEn(st.pos, st.top, i)).find(x => x.clase === (g === 'sub' ? 'prepSub' : 'prepPos'));
+    if (prep && st.marca[i] !== M[prep.clase]) { const q = con({ marca: par(M[prep.clase], st.marca[1 - i]) }); if (q > p + .04) mejoras.push([q, () => tr(`set it up first with <b>${nomT(prep)}</b>: ${pct(p)} becomes ${pct(q)}`, `prepararla antes con <b>${nomT(prep)}</b>: de ${pct(p)} pasa a ${pct(q)}`)]); }
+    if (st.marca[1 - i] === (g === 'sub' ? M.defSub : M.defPos)) { const q = con({ marca: par(st.marca[i], 0) }); mejoras.push([q, () => g === 'sub' ? tr(`they were waiting for a submission: attack the position instead, and come back to this later (${pct(q)} without that defense)`, `estaba esperando la sumisión: atacá la posición y volvé a esto después (${pct(q)} sin esa defensa)`) : tr(`they were blocking the movement: threaten a submission first (${pct(q)} without that defense)`, `estaba bloqueando el movimiento: amenazá primero con una sumisión (${pct(q)} sin esa defensa)`)]); }
+    if (st.en[i] < 60) { const q = con({ en: par(Math.min(100, st.en[i] + 30), st.en[1 - i]) }); if (q > p + .03) mejoras.push([q, () => tr(`recover first: with 30% more energy it is ${pct(q)}`, `recuperar antes: con 30% más de energía es ${pct(q)}`)]); }
+    mejoras.sort((a, b) => b[0] - a[0]);
+  }
+  return () => {
+    if (t.clase) return `<b>${tr('Why it didn\'t work', 'Por qué no funcionó')}:</b> ` + tr('the opponent moved before you could settle. It costs little, and you can try again.', 'el rival se movió antes de que pudieras acomodarte. Cuesta poco, y podés probar de nuevo.');
+    let h = `<b>${tr('Why it didn\'t work', 'Por qué no funcionó')}</b>`;
+    h += f.length ? `<ul>${f.map(x => `<li>${tr(x[1], x[2])}</li>`).join('')}</ul>` : `<br>${p >= .5 ? tr(`Nothing was wrong: it works ${pct(p)} of the time, and this was one of the others.`, `No hiciste nada mal: sale el ${pct(p)} de las veces, y esta fue una de las otras.`) : tr(`Nothing special was against you, but it is a hard technique: it works only ${pct(p)} of the time.`, `Nada especial te jugó en contra, pero es una técnica difícil: sale solo el ${pct(p)} de las veces.`)}`;
+    if (mejoras.length) h += `<p style="margin:6px 0 0"><b>${tr('Next time', 'La próxima')}:</b> ${mejoras.slice(0, 2).map(m => m[1]()).join('; ')}.</p>`;
+    h += `<details class="leer"><summary>${tr('How they stopped it', 'Cómo te la frenó')}</summary><p>${defT(t)}</p></details>`;
+    return h;
   };
 }
 
@@ -606,11 +721,11 @@ function explicarDefensa(i, t, exito) {
 }
 
 // Holding, defending and setting up are small real movements: weight down, hands to the neck, frames on the hips...
-function gesto(t, i) {
-  const est = actual.map(copiarEst), e = est[i], J = luch.map((L, k) => L.marcos(est[k])), yo = J[i], el = J[1 - i], s = luch[i].s;
+function gesto(t, i, base = actual, st = estado) {
+  const est = base.map(copiarEst), e = est[i], J = luch.map((L, k) => L.marcos(est[k])), yo = J[i], el = J[1 - i], s = luch[i].s;
   const en = (m, x, y, z) => V3(x * s, y * s, z * s).applyQuaternion(m.q).add(m.p);
   const mano = (k, p) => { e.obj[k] = p; e.ang = e.ang.map(x => ({ ...x, sin: new Set([...(x.sin || []), k]) })); e.enl = e.enl.filter(x => x.e.A.parte !== 'mano' + k[1]); };
-  const c = t.clase, lib = !['tortuga', 'frente'].includes(estado.pos) || rolDe(i) === 'top';
+  const c = t.clase, lib = !['tortuga', 'frente'].includes(st.pos) || st.top === i;
   if (c === 'hold') { e.p.y -= .03; e.col[0] = Math.min(45, e.col[0] + 9); }
   else if (c === 'esperar') { e.col[0] += 5; e.cue[0] += 8; }
   else if (c === 'defSub') { e.cue[0] = Math.min(45, e.cue[0] + 14); mano('mi', en(yo.pecho, .05, .16, .17)); mano('md', en(yo.pecho, -.05, .13, .19)); }
@@ -631,9 +746,13 @@ async function jugar(i, t) {
   const sig = siguiente(t, i, exito, estado, personajes), falta = multa(t, i, estado), antes = [...estado.en];
   repintarPanel = () => panelEstado('accion', iconoTipo(t.tipo), `${nomF(i)}: ${nomT(t)}…`); repintarPanel();
   const icLog = iconoTipo(t.tipo, 'ict chico'), coach = [];
+  if (ev && !exito) coach.push(['porque', porQueFallo(i, t, p)]);
   if (ev) coach.push(['coach', explicar(i, t, ev)]);
+  const foto = { pos: estado.pos, top: estado.top, en: [...estado.en], marca: [...estado.marca], quieto: [...estado.quieto] };
+  panelResultado.otra = id => abrirTecnica(opcionesPara(foto.pos, rolEn(foto.pos, foto.top, i)).find(x => x.id === id), i, false, foto, true);
+  panelResultado.repe = () => abrirTecnica(t, i, false, foto, exito);
   if (defensa && !t.clase && (exito || t.a === 'SUB' || estado.marca[1 - i] === M.defPos)) coach.push(['def', explicarDefensa(i, t, exito)]);
-  const anotar = () => { for (const [k, h] of coach) log(h, 'coach', icono(k === 'def' ? 'escudo2' : 'coach')); estado.hist.push({ i, t: t.id, exito }); };
+  const anotar = () => { for (const [k, h] of coach) log(h, 'coach', icono(ICC[k])); estado.hist.push({ i, t: t.id, exito }); };
 
   if (sig.sub) {
     await animar(poseFinal(t, i, estado.top) || actual, 1.5, .1, t.camino, i);
@@ -696,7 +815,10 @@ function terminar(ganador, texto) {
     let html = `<p>${texto()}</p>`;
     if (d.total) html += `<p>${tr(`Your decisions: <b>${d.mejor}</b> of ${d.total} were the best option (${Math.round(100 * d.mejor / d.total)}%), and ${d.buenas} were very good or better.`, `Tus decisiones: <b>${d.mejor}</b> de ${d.total} fueron la mejor opción (${Math.round(100 * d.mejor / d.total)}%), y ${d.buenas} fueron muy buenas o mejores.`)}</p>`;
     if (st.lecciones.length) html += `<h3>${tr('Lessons from this match', 'Lecciones de esta pelea')}</h3><ul>${st.lecciones.slice(0, 4).map(l => `<li>${l()}</li>`).join('')}</ul>`;
+    const flojo = !AUTO && masDebil();
+    if (flojo) html += `<p>${tr('Where you decide worst so far', 'Donde peor decidís hasta ahora')}: <b>${nombreLugar(flojo)}</b> (${progreso[flojo][1]}/${progreso[flojo][0]}). <button class="chico" id="bFlojo">${tr('Practice it', 'Practicarla')}</button></p>`;
     $('finTexto').innerHTML = html;
+    if (flojo) $('bFlojo').onclick = () => { const [p, rol] = flojo.split('/'); cerrar('mFin'); nuevoCombate({ pos: p, top: rol === 'n' ? null : rol === 'top' ? 0 : 1 }); };
   };
   pintarFin();
   setTimeout(() => $('mFin').classList.add('ver'), 600);
@@ -747,45 +869,28 @@ function pintarTecnicas() {
     const rol = t.rol === 'n' ? '' : ` (${t.rol === 'top' ? tr('top', 'arriba') : tr('bottom', 'abajo')})`, res = t.clase ? '' : ' → ' + (t.a === 'SUB' ? tr('submission', 'sumisión') : nomP(t.a));
     return `<div class="tec"><div class="fila1">${iconoTipo(t.tipo)}<div class="cuerpo"><div class="n">${nomT(t)}</div>
       <div class="sub">${nomTipo(t.tipo)} · ${nomP(p)}${rol}${res}${tecPct ? ' · ' + pct(t.p) : ''}${t.pts ? ' · +' + t.pts : ''}</div></div>
-      ${t.clase ? '' : `<button data-ver="${t.id}" data-pos="${p}">${icono('ver')}${tr('Watch', 'Ver')}</button>`}</div>
+      <button data-ver="${t.id}" data-pos="${p}">${icono('ver')}${tr('Watch', 'Ver')}</button></div>
       <details><summary>${tr('What, why, defense', 'Qué, para qué, defensa')}</summary><p>${descT(t)}</p><p><b>${tr('Why', 'Para qué')}:</b> ${tipT(t)}</p>${t.clase ? '' : `<p><b>${tr('Defense', 'Defensa')}:</b> ${defT(t)}</p><p class="peq">${tr('Source', 'Fuente')}: ${t.src === 'EST' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`}</details></div>`;
   }).join('');
   $('tablaTec').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verTecnica(TECNICAS.find(t => t.id === b.dataset.ver), b.dataset.pos));
 }
 
-async function verTecnica(t, pos = t.desde[0]) {
-  if (ocupado) return;
-  ocupado = true;
-  cerrar('mTecnicas');
-  const i = 0, top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? i : 1 - i), volver = repintarPanel;
-  repintarPanel = () => panelEstado('accion', iconoTipo(t.tipo), `${nomT(t)} (${nomF(i)})`); repintarPanel();
-  await animar(estPose(pos, top), 1);
-  await esperar(400);
-  const fin = poseFinal(t, i, top) || actual;
-  if (t.a === 'SUB') {
-    await animar(fin, 1.5, .12, t.camino, i);
-    golpeteo = { quien: 1 - i, t0: performance.now() / 1000 };
-    await esperar(1800); golpeteo = null;
-  } else {
-    for (const k of t.claves) await animar(estPose(k, POSES[k].A ? i : top), .75, .06);
-    await animar(fin, 1.5, .14, t.camino, i, t);
-  }
-  await esperar(900);
-  if (estado && !estado.fin) await animar(estPose(estado.pos, estado.top), 1);
-  repintarPanel = volver; repintarPanel();
-  ocupado = false;
+// "Watch" in the library: the same page, with rested fighters
+function verTecnica(t, pos = t.desde[0]) {
+  const top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1);
+  abrirTecnica(t, 0, false, { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] });
 }
 
 // ---------- Menús ----------
 function abrir(id) { $(id).classList.add('ver'); }
-function cerrar(id) { $(id).classList.remove('ver'); }
+function cerrar(id) { $(id).classList.remove('ver'); if (id === 'mTec' && video) { video.cerrar(); ficha = null; } }
 const AJ = ['modo', 'dif', 'turnos', 'verpct', 'pista', 'marcas', 'gira', 'vel', 'calidad'], idAj = k => 'a' + k[0].toUpperCase() + k.slice(1);
 $('bMenu').innerHTML = icono('menu'); $('bHist').innerHTML = icono('historial'); $('bInfoPos').innerHTML = icono('info');
 document.querySelectorAll('[data-cierra]').forEach(b => { b.innerHTML = icono('cerrar'); b.onclick = () => cerrar(b.dataset.cierra); });
 aplicarIdioma();
 $('bIdioma').onclick = () => {
   IDIOMA = IDIOMA === 'en' ? 'es' : 'en'; guardar('idioma', IDIOMA);
-  aplicarIdioma(); actualizarMarcador(); repintarPanel(); if ($('panel').classList.contains('agarres')) pintarAgarres();
+  aplicarIdioma(); actualizarMarcador(); repintarPanel(); pintarFicha(); if ($('panel').classList.contains('agarres')) pintarAgarres();
   if (estado.fin) pintarFin();
 };
 const pintarAgarres = () => { $('agarres').innerHTML = listaAgarres(verAgarres(), j => personajes[j].color, nomF) || `<p class="nadie">${tr('No grips yet.', 'Todavía no hay agarres.')}</p>`; };
@@ -796,14 +901,19 @@ $('bTecPct').onclick = () => { tecPct = !tecPct; pintarTecnicas(); };
 $('bMenu').onclick = () => abrir('menu');
 $('menu').onclick = e => { if (e.target.closest('button') || e.target === $('menu')) cerrar('menu'); };
 $('bHist').onclick = () => { pintarLog(); abrir('mHist'); };
-$('bInfoPos').onclick = () => $('panelSub').classList.toggle('corto');
+$('bInfoPos').onclick = abrirPosicion; $('panelSub').onclick = abrirPosicion;
+$('vPausa').onclick = () => { if (video.avance >= 1 && video.pausa) video.t = 0; video.pausa = !video.pausa; };
+$('vLento').onclick = () => { video.vel = video.vel < 1 ? 1 : .4; $('vLento').classList.toggle('on', video.vel < 1); };
+$('vBarra').oninput = e => { pintarControles.arrastra = true; if (video.listo) video.ir(e.target.value / 1000); }; $('vBarra').onchange = () => { pintarControles.arrastra = false; };
+$('bHacer').onclick = () => { const f = ficha; cerrar('mTec'); if (f && !ocupado) jugar(f.i, f.t); };
 $('bNuevo').onclick = () => { if (!ocupado) nuevoCombate(); };
+$('bPracticar').onclick = () => { pintarPractica(); abrir('mPract'); };
 $('bPersonajes').onclick = () => { pintarFichas(); abrir('mPersonajes'); };
 $('bPersOk').onclick = () => cerrar('mPersonajes');
 $('bTecnicas').onclick = () => { pintarTecnicas(); abrir('mTecnicas'); };
 $('bAyuda').onclick = () => abrir('mAyuda');
 $('bAyOk').onclick = () => { cerrar('mAyuda'); guardar('vioAyuda2', 1); };
-$('bOtra').onclick = () => { cerrar('mFin'); nuevoCombate(); };
+$('bOtra').onclick = () => { cerrar('mFin'); nuevoCombate(inicioPelea); };
 $('bVerTec').onclick = () => { cerrar('mFin'); pintarTecnicas(); abrir('mTecnicas'); };
 $('bAjustes').onclick = () => { for (const k of AJ) $(idAj(k)).value = String(ajustes[k]); abrir('mAjustes'); };
 $('bAjOk').onclick = () => {
@@ -814,8 +924,18 @@ $('bAjOk').onclick = () => {
   if (antes !== ajustes.calidad) location.reload();
   if (!estado.fin && !ocupado) iniciarTurno();
 };
-document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mFin') m.classList.remove('ver'); }));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mFin') cerrar(m.id); }));
 
+if (params.has('videos')) {   // test: ?videos=n/m simulates the videos of one part of the techniques and logs how well each one ends
+  nuevoCombate(); const [n, m] = params.get('videos').split('/').map(Number); let k = 0;
+  for (const t of TECNICAS) for (const pos of t.desde) for (const ok of t.clase ? [true] : [true, false]) {
+    if (k++ % m !== n) continue;
+    const top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1); ficha = { t, i: 0, st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok }; pintarFicha();
+    ponerVideo(); video.grabar(1e9); const S = video.sim; S.llega = true;
+    const est = video.est, e = est.map(copiarEst); fotos.l.forEach((l, i) => l.aplicar(e[i])); console.log('VIDEO', t.id, pos, ok, 'nota', S.nota(fotos.l.map((l, i) => S.referencia(l, est[i]))).toFixed(0), 'cuadros', video.cuadros.length);
+  }
+  console.log('LISTO'); return;
+}
 nuevoCombate();
 requestAnimationFrame(bucle);
 if (!leer('vioAyuda2', 0) && !AUTO && !params.has('sinayuda')) abrir('mAyuda');

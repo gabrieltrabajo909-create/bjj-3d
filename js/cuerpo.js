@@ -90,17 +90,16 @@ class Luchador {
     [1, 2, 3].forEach(k => { const b = this.B[`${La}HandThumb${k}`]; if (b) { const q = b.userData.q0 || (b.userData.q0 = b.quaternion.clone()); b.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(k === 1 ? v[3] : 0, -sg * v[3 + k - 1] * (k === 1 ? .4 : 1), 0))); } });
   }
 
-  // Simple face, so it is always clear where each fighter looks
+  // Plain head with two dots for the eyes
   cara(c) {
     const H = this.B.Head, e = this.cfg.altura / 180, inv = H.matrixWorld.clone().invert(), b = this.bind.Head;
     const g = this.rasgos = new THREE.Group(); H.add(g);
     const k = H.getWorldScale(V3()).x;
     const pieza = (geo, color, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .5 })); o.position.copy(V3(x, y, z).multiplyScalar(e).add(b).applyMatrix4(inv)); o.scale.set(sx * e / k, sy * e / k, sz * e / k); g.add(o); };
     const bola = Luchador.bola || (Luchador.bola = new THREE.SphereGeometry(1, 12, 8));
-    for (const s of [1, -1]) { pieza(bola, '#ffffff', s * .034, .1, CARA_Z, .017, .012, .009); pieza(bola, '#15151c', s * .034, .1, CARA_Z + .006, .0075, .0085, .006); pieza(bola, '#d9a27c', s * .086, .075, .005, .012, .026, .018); }
+    for (const s of [1, -1]) pieza(bola, '#20202a', s * .032, .1, CARA_Z + .001, .0105, .0135, .007);   // two dots: enough to know where they look
     const S1 = this.B.Spine, i1 = S1.matrixWorld.clone().invert(), k1 = S1.getWorldScale(V3()).x, cint = new THREE.Mesh(bola, new THREE.MeshStandardMaterial({ color: c, roughness: .7 }));   // waist
     cint.position.copy(this.bind.Spine.clone().add(V3(0, .045 * e, .012 * e)).applyMatrix4(i1)); cint.scale.set(.128 * e / k1, .115 * e / k1, .098 * e / k1); cint.castShadow = true; S1.add(cint);
-    pieza(bola, '#d9a27c', 0, .07, CARA_Z + .013, .012, .022, .018); pieza(bola, '#8d4a3c', 0, .025, CARA_Z + .002, .026, .006, .008);
   }
 
   marcos(est) {
@@ -246,7 +245,7 @@ const DEDOS = { relajada: [.35, .45, .3, .1, .2, .2], agarra: [.75, .95, .6, .7,
 // stripe on the back, so arms and legs of the two fighters can be told apart in any tangle.
 function pintarCuerpo(o, equipo, superficie) {
   const g = o.geometry = o.geometry.clone(), n = g.attributes.position.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, col = new Float32Array(n * 3);
-  const lin = h => new THREE.Color(h).convertSRGBToLinear(), piel = lin('#e2ad88'), pelo = lin('#2b1d16'), oscuro = equipo.clone().multiplyScalar(.16).add(lin('#0d0f16'));
+  const lin = h => new THREE.Color(h).convertSRGBToLinear(), piel = lin('#e2ad88'), oscuro = equipo.clone().multiplyScalar(.16).add(lin('#0d0f16'));
   const claro = equipo.clone().lerp(lin('#ffffff'), .5), sombra = equipo.clone().multiplyScalar(.6), v = V3();
   const inv = o.skeleton.boneInverses.map(m => m.clone().multiply(o.bindMatrix)), esc = V3().setFromMatrixScale(inv[0]).x, nombres = o.skeleton.bones.map(b => b.name.replace(/^mixamorig:?/, ''));
   g.computeBoundingBox(); const alto = g.boundingBox.max.y - g.boundingBox.min.y;
@@ -255,7 +254,7 @@ function pintarCuerpo(o, equipo, superficie) {
     const b = si.array[i * 4 + k], h = nombres[b]; v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(inv[b]).multiplyScalar(1 / esc);
     const L = Luchador.escalaHueso, y = v.y * L, z = v.z * L, x = v.x * L;   // metres in the frame of the bone
     let c = equipo;
-    if (/Head|Neck/.test(h)) c = /Head/.test(h) && (y > .155 || (z < -.015 && y > .03)) ? pelo : piel;
+    if (/Head|Neck/.test(h)) c = piel;
     else if (/Hand/.test(h)) c = piel;
     else if (/Foot|Toe/.test(h)) c = piel;
     else if (/Hips/.test(h)) c = oscuro;

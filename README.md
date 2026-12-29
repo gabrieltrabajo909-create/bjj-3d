@@ -27,6 +27,12 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
   on arrival, a limb left on the wrong side is freed, and if they are still tangled after half a second they glide into the solved position.
 - **You can read the position**: numbered markers on every grip and hook, a list in words of who holds what, a picture of where
   each move takes you (and where you land if it fails), and a camera that looks for the clearest angle.
+- **A video of every move**: tap the picture of a technique to watch the whole transition, simulated with the same physics, when it works
+  and when it fails, with slow motion, a time bar and a camera you can turn. Below it, only if you want to read: why it can work
+  right now, the grips, and a guide to the position you are in and the one you go to.
+- **Why it failed**: after a failed move the coach names what was against you, how it is stopped, and what would have raised the chance (with numbers),
+  and lets you watch the better move.
+- **Practice a position**: start from any of the 17 positions, top or bottom. Your good decisions in each one are counted on the device.
 - **Decide what you want first**: attack, progress (or escape), defend or hold. Every position has options for both fighters.
 - **Energy**: techniques cost energy, being held down drains it, and holding a good position wears the opponent down.
   Tired fighters attack and defend worse. Three holds in a row is stalling (2 points for the opponent).
@@ -82,6 +88,7 @@ No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offlin
 - `js/fisica.js`: cleans up the intended pose before the simulator tries it.
 - `js/posiciones.js`: the contacts of every position and submission. `js/enlaces.js`: the contact language and the solved states.
 - `js/posturas.js`: the solved positions (generated). `js/agarres.js`: grips in words, markers, pictures and best camera angle.
+- `js/video.js`: the videos (a second pair of fighters, simulated, recorded and replayed). `js/guia.js`: guide to each position.
 - `herramientas/lab.js` (opens with `?lab`), `herramientas/armar_posturas.py`: the pose laboratory, only for development.
 - `js/poses.js`, `js/subs.js`: poses for each position, submission and keyframe.
 - `js/juego.js`: scene, match logic, best-move calculation, coach and UI.
