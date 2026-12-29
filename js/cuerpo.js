@@ -54,8 +54,7 @@ class Luchador {
       if (o.isSkinnedMesh) {
         o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
         o.material = o.material.clone();
-        if (/Surface/.test(o.name)) { o.material.color.copy(c); o.material.roughness = .55; o.material.metalness = .1; }
-        else { o.material.color.set(0x2a2a2a); o.material.roughness = .5; }
+        pintarCuerpo(o, c, /Surface/.test(o.name));
       }
     });
     const B = this.B = {};
@@ -78,13 +77,30 @@ class Luchador {
     // Bone positions in T-pose, used to build the simulated body
     m.updateMatrixWorld(true);
     this.bind = {}; for (const n in B) this.bind[n] = wp(B[n]);
-    // Hands closed in a grip (fingers curled toward the palm)
-    for (const [lado, sg] of [['Left', -1], ['Right', 1]]) {
-      for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const k of [1, 2, 3]) {
-        const b = B[`${lado}Hand${f}${k}`]; if (b) b.rotation.z = sg * (k === 1 ? .7 : .9);
-      }
-      const t = B[`${lado}HandThumb2`]; if (t) t.rotation.y = -sg * .4;
-    }
+    this.cara(c);
+    this.mango = { i: null, d: null }; this.dedo = { i: DEDOS.relajada.slice(), d: DEDOS.relajada.slice() };
+    this.cerrarDedos('i', null, 1); this.cerrarDedos('d', null, 1);
+  }
+
+  // Fingers take the shape of the grip: around a wrist, cupped behind the neck, flat on the mat or closed on the cloth
+  cerrarDedos(l, tipo, vel = .2) {
+    const m = DEDOS[tipo] || DEDOS.relajada, v = this.dedo[l], sg = l === 'i' ? -1 : 1, La = l === 'i' ? 'Left' : 'Right';
+    for (let k = 0; k < 6; k++) v[k] += (m[k] - v[k]) * vel;
+    ['Index', 'Middle', 'Ring', 'Pinky'].forEach((f, n) => [1, 2, 3].forEach(k => { const b = this.B[`${La}Hand${f}${k}`]; if (b) b.rotation.z = sg * v[k - 1] * (1 + n * .05); }));
+    [1, 2, 3].forEach(k => { const b = this.B[`${La}HandThumb${k}`]; if (b) { const q = b.userData.q0 || (b.userData.q0 = b.quaternion.clone()); b.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(k === 1 ? v[3] : 0, -sg * v[3 + k - 1] * (k === 1 ? .4 : 1), 0))); } });
+  }
+
+  // Simple face, so it is always clear where each fighter looks
+  cara(c) {
+    const H = this.B.Head, e = this.cfg.altura / 180, inv = H.matrixWorld.clone().invert(), b = this.bind.Head;
+    const g = this.rasgos = new THREE.Group(); H.add(g);
+    const k = H.getWorldScale(V3()).x;
+    const pieza = (geo, color, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .5 })); o.position.copy(V3(x, y, z).multiplyScalar(e).add(b).applyMatrix4(inv)); o.scale.set(sx * e / k, sy * e / k, sz * e / k); g.add(o); };
+    const bola = Luchador.bola || (Luchador.bola = new THREE.SphereGeometry(1, 12, 8));
+    for (const s of [1, -1]) { pieza(bola, '#ffffff', s * .034, .1, CARA_Z, .017, .012, .009); pieza(bola, '#15151c', s * .034, .1, CARA_Z + .006, .0075, .0085, .006); pieza(bola, '#d9a27c', s * .086, .075, .005, .012, .026, .018); }
+    const S1 = this.B.Spine, i1 = S1.matrixWorld.clone().invert(), k1 = S1.getWorldScale(V3()).x, cint = new THREE.Mesh(bola, new THREE.MeshStandardMaterial({ color: c, roughness: .7 }));   // waist
+    cint.position.copy(this.bind.Spine.clone().add(V3(0, .045 * e, .012 * e)).applyMatrix4(i1)); cint.scale.set(.128 * e / k1, .115 * e / k1, .098 * e / k1); cint.castShadow = true; S1.add(cint);
+    pieza(bola, '#d9a27c', 0, .07, CARA_Z + .013, .012, .022, .018); pieza(bola, '#8d4a3c', 0, .025, CARA_Z + .002, .026, .006, .008);
   }
 
   marcos(est) {
@@ -222,6 +238,38 @@ class Luchador {
 
   setVisible(v) { this.grupo.visible = v; }
 }
+
+const CARA_Z = .127;
+// Bend of the finger joints (3) and of the thumb (3), in radians
+const DEDOS = { relajada: [.35, .45, .3, .1, .2, .2], agarra: [.75, .95, .6, .7, .5, .5], gancho: [.5, .5, .3, 0, .1, .1], palma: [.02, .05, .05, 0, 0, 0], puno: [1.25, 1.55, 1, .8, .6, .7] };
+// Paints every part of the body in its own color: skin on head, hands and feet, colored top and leggings, dark shorts and a light
+// stripe on the back, so arms and legs of the two fighters can be told apart in any tangle.
+function pintarCuerpo(o, equipo, superficie) {
+  const g = o.geometry = o.geometry.clone(), n = g.attributes.position.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, col = new Float32Array(n * 3);
+  const lin = h => new THREE.Color(h).convertSRGBToLinear(), piel = lin('#e2ad88'), pelo = lin('#2b1d16'), oscuro = equipo.clone().multiplyScalar(.16).add(lin('#0d0f16'));
+  const claro = equipo.clone().lerp(lin('#ffffff'), .5), sombra = equipo.clone().multiplyScalar(.6), v = V3();
+  const inv = o.skeleton.boneInverses.map(m => m.clone().multiply(o.bindMatrix)), esc = V3().setFromMatrixScale(inv[0]).x, nombres = o.skeleton.bones.map(b => b.name.replace(/^mixamorig:?/, ''));
+  g.computeBoundingBox(); const alto = g.boundingBox.max.y - g.boundingBox.min.y;
+  for (let i = 0; i < n; i++) {
+    let k = 0; for (let j = 1; j < 4; j++) if (sw.array[i * 4 + j] > sw.array[i * 4 + k]) k = j;
+    const b = si.array[i * 4 + k], h = nombres[b]; v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(inv[b]).multiplyScalar(1 / esc);
+    const L = Luchador.escalaHueso, y = v.y * L, z = v.z * L, x = v.x * L;   // metres in the frame of the bone
+    let c = equipo;
+    if (/Head|Neck/.test(h)) c = /Head/.test(h) && (y > .155 || (z < -.015 && y > .03)) ? pelo : piel;
+    else if (/Hand/.test(h)) c = piel;
+    else if (/Foot|Toe/.test(h)) c = piel;
+    else if (/Hips/.test(h)) c = oscuro;
+    else if (/UpLeg/.test(h)) c = y > -.2 ? oscuro : equipo;
+    else if (/Leg$/.test(h)) c = sombra;
+    else if (/ForeArm/.test(h)) c = sombra;
+    else if (/Spine/.test(h)) c = z < -.03 && Math.abs(x) < .035 ? claro : equipo;
+    if (!superficie && !/Head|Neck|Hand|Foot|Toe/.test(h)) c = /Hips|UpLeg/.test(h) ? oscuro : sombra;
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  o.material.vertexColors = true; o.material.color.set('#ffffff'); o.material.map = null; o.material.roughness = .7; o.material.metalness = 0;
+}
+Luchador.escalaHueso = 1;
 
 // Component of v perpendicular to axis a (null if too small).
 function perpA(v, a) {
@@ -368,6 +416,7 @@ function resolverPose(pose, asign) {
 function copiarEst(e) {
   const o = { p: e.p.clone(), q: e.q.clone(), col: e.col.slice(), cue: e.cue.slice(), obj: {}, polo: {} };
   for (const k in e.obj) { o.obj[k] = e.obj[k].clone(); o.polo[k] = e.polo[k].clone(); }
+  o.ang = e.ang || []; o.enl = e.enl || [];
   return o;
 }
 
@@ -378,6 +427,11 @@ function mezclar(a, b, t, arco = .12, op = { recoge: 1, lado: 1 }) {
   const bump = Math.sin(Math.PI * s);
   const o = { p: a.p.clone().lerp(b.p, s), q: a.q.clone().slerp(b.q, s), col: [], cue: [], obj: {}, polo: {} };
   o.p.y += bump * arco * .5;
+  // Exact joint angles and contacts: the ones of the old position let go at the start, the new ones close at the end
+  const wa = Math.max(0, 1 - s / .3), wb = Math.max(0, Math.min(1, (s - .55) / .4)), junta = {};
+  o.ang = (a.ang || []).map(x => ({ ...x, w: x.w * wa })).concat((b.ang || []).map(x => ({ ...x, w: x.w * wb }))).filter(x => x.w > .01);
+  for (const [l, w] of [[a.enl || [], wa], [b.enl || [], wb]]) for (const x of l) { const t = x.e.txt; if (junta[t]) junta[t].w = 1; else junta[t] = { e: x.e, w: x.w * w }; }
+  o.enl = Object.values(junta).filter(x => x.w > .01);
   for (let i = 0; i < 3; i++) { o.col[i] = a.col[i] + (b.col[i] - a.col[i]) * s; o.cue[i] = a.cue[i] + (b.cue[i] - a.cue[i]) * s; }
   const ang = a.q.angleTo(b.q) / DEG;
   if (ang > 125) {   // turning over: go through lying on one side, rolling over the shoulder

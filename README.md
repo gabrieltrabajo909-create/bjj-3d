@@ -22,13 +22,18 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 - **17 positions** (standing, body lock clinch, closed, open, half, butterfly and De la Riva guard, side control, north-south,
   knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **223 techniques** and 147 ways to
   hold, defend and set up.
+- **Exact positions**: each of the 17 positions and 43 submissions declares its contacts (which hand holds which wrist, where
+  each hook goes, how the legs lock) and was solved with the physics engine until they closed. In a match the bodies move with physics;
+  on arrival, a limb left on the wrong side is freed, and if they are still tangled after half a second they glide into the solved position.
+- **You can read the position**: numbered markers on every grip and hook, a list in words of who holds what, a picture of where
+  each move takes you (and where you land if it fails), and a camera that looks for the clearest angle.
 - **Decide what you want first**: attack, progress (or escape), defend or hold. Every position has options for both fighters.
 - **Energy**: techniques cost energy, being held down drains it, and holding a good position wears the opponent down.
   Tired fighters attack and defend worse. Three holds in a row is stalling (2 points for the opponent).
 - **Hidden odds**: the success chance is hidden so you learn to judge it; the % button reveals it for that turn.
 - **English / Spanish** switch, including every technique and the coach.
 - **Real physics (MuJoCo)**: both bodies are simulated by [MuJoCo](https://mujoco.org), Google DeepMind's rigid-body
-  engine, compiled to WebAssembly. 39 degrees of freedom per fighter, real segment masses (de Leva 1996), the normal
+  engine, compiled to WebAssembly. 41 degrees of freedom per fighter, real segment masses (de Leva 1996), the normal
   adult range of motion in every joint (including ankles, neck and forearm rotation), muscles with limited torque, and
   collisions of every segment with the mat, the opponent and the fighter's own body. Hands that reach the opponent close and really hold (constraints that open under load). The technique is only what the
   fighter *tries* to do; the simulator decides what the bodies actually do. Fighters being thrown lose control and fall.
@@ -75,6 +80,9 @@ No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offlin
 - `js/simulador.js`: the two simulated bodies (MuJoCo model, joint ranges, masses, muscles).
 - `js/mujoco.js`, `modelos/mujoco-wasm.js`: official MuJoCo 4.2.0 build (gzip + base64, loads from `file://`).
 - `js/fisica.js`: cleans up the intended pose before the simulator tries it.
+- `js/posiciones.js`: the contacts of every position and submission. `js/enlaces.js`: the contact language and the solved states.
+- `js/posturas.js`: the solved positions (generated). `js/agarres.js`: grips in words, markers, pictures and best camera angle.
+- `herramientas/lab.js` (opens with `?lab`), `herramientas/armar_posturas.py`: the pose laboratory, only for development.
 - `js/poses.js`, `js/subs.js`: poses for each position, submission and keyframe.
 - `js/juego.js`: scene, match logic, best-move calculation, coach and UI.
 

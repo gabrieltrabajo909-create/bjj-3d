@@ -17,7 +17,8 @@ let personajes = leer('personajes', [
   { nombre: 'Green', color: '#2a9d3f', altura: 175, peso: 80, fuerza: 5 },
 ]);
 for (const pj of personajes) pj.nombre = ({ Rojo: 'Red', Verde: 'Green' })[pj.nombre] || pj.nombre;
-let ajustes = Object.assign({ modo: 'cpu', dif: 'medio', turnos: 20, verpct: 0, pista: 0, vel: 1, calidad: 'alta' }, leer('ajustes', {}));
+if (params.has('tallas')) params.get('tallas').split(',').forEach((a, i) => { personajes[i].altura = +a; personajes[i].peso = Math.round(a * a / 400); });   // test hook: ?tallas=155,200
+let ajustes = Object.assign({ modo: 'cpu', dif: 'medio', turnos: 20, verpct: 0, pista: 0, marcas: 1, gira: 1, vel: 1, calidad: 'alta' }, leer('ajustes', {}));
 const AUTO = params.has('auto');
 if (AUTO) Object.assign(ajustes, { modo: 'demo', vel: 8 });
 if (params.has('vel')) ajustes.vel = +params.get('vel');
@@ -88,6 +89,7 @@ function encuadre() {
 // ---------- Poses y animación ----------
 // top: índice del luchador que está arriba (o el "A" en posiciones neutras).
 function estPose(clave, top) {
+  if (!RESOLVIENDO && POSTURAS[clave]) { const [r1, r2] = Object.keys(POSTURAS[clave]), t = top == null ? 0 : top, o = []; o[t] = copiarEst(estadoDe(clave, r1, luch[t])); o[1 - t] = copiarEst(estadoDe(clave, r2, luch[1 - t])); return o; }
   const pose = POSES[clave];
   if (!pose) throw new Error('Falta la pose ' + clave);
   const roles = pose.A ? ['A', 'B'] : ['T', 'B'];
@@ -127,12 +129,40 @@ function alinear(destino, origen) {
   });
 }
 
+const RESOLVIENDO = params.has('lab');
+const referencias = est => { if (sim) sim.ponerEnlaces(est.flatMap((e, i) => (e.enl || []).map(x => ({ i, e: x.e, w: x.w })))); return luch.map((L, i) => sim.referencia(L, est[i])); };
+// A destination that is a real position (not a point half way) has to end exactly as drawn
+const exacto = est => est.every(e => e.ang && e.ang.length === 1 && !e.ang[0].sin);
 let actual = estPose('pie', 0);
 let tweens = [];
 let golpeteo = null;   // { quien, t0 } la mano que golpea el piso al rendirse
 let reloj = performance.now();
 Simulador.sinAgarres = params.has('sinagarres');
 const sim = MJ ? new Simulador(luch) : null;
+// Numbers on the grips, pictures of the destinations and the angle of the camera (agarres.js)
+const marcas = new Marcas(escena), fotos = new Fotos(renderer, personajes);
+let agarresDe = null, agarresAhora = [], quietos = 0, vistaMeta = null, vistaPos = '';
+controles.addEventListener('start', () => { vistaMeta = null; });
+const verAgarres = () => { if (agarresDe !== actual) { agarresDe = actual; agarresAhora = contactos(actual, typeof estado === 'object' && estado && estado.top != null ? estado.top : 0); } return agarresAhora; };
+function pintarMarcas() {
+  if (!sim || !ajustes.marcas || quietos < .35) return marcas.poner([], camara, innerHeight);
+  const ps = [];
+  verAgarres().forEach((c, k) => { const x = (sim.enl || []).find(x => x.i === c.i && x.e === c.e); if (!x) return; const { pa, pb } = sim.extremos(x); if (pa.distanceTo(pb) < .13) ps.push({ p: pa.lerp(pb, .5), n: k + 1, color: personajes[c.i].color }); });
+  // numbers on the same spot: side by side on the screen, never on top of each other
+  const der = V3().setFromMatrixColumn(camara.matrixWorld, 0), px = q => { const v = q.p.clone().project(camara); return [v.x * innerWidth / 2, v.y * innerHeight / 2]; };
+  ps.forEach((q, a) => { for (let n = 0; n < 6; n++) { const [x, y] = px(q); const b = ps.slice(0, a).find(o => { const [u, w] = px(o); return Math.hypot(u - x, w - y) < 22; }); if (!b) break; const m = q.p.distanceTo(camara.position) * 2 * Math.tan(camara.fov * Math.PI / 360) / innerHeight; q.p.addScaledVector(der, m * (24 - (x - px(b)[0]))); } });
+  marcas.poner(ps, camara, innerHeight);
+}
+function girarCamara(dt) {
+  if (!ajustes.gira || tweens.length) { vistaMeta = null; return; }
+  const donde = typeof estado === 'object' && estado ? estado.pos + estado.top + estado.fin : '', d = camara.position.clone().sub(controles.target), az = Math.atan2(d.x, d.z);
+  if (quietos > .4 && donde !== vistaPos) { vistaPos = donde; vistaMeta = mejorVista(luch, az); }
+  if (!vistaMeta) return;
+  const L = d.length(), el = Math.asin(d.y / L), da = Math.atan2(Math.sin(vistaMeta.az - az), Math.cos(vistaMeta.az - az)), de = vistaMeta.el - el, k = Math.min(1, dt * 2.2), tope = 1.3 * dt;
+  if (Math.abs(da) + Math.abs(de) < .02) { vistaMeta = null; return; }
+  const a = az + Math.max(-tope, Math.min(tope, da * k)), e = el + Math.max(-tope, Math.min(tope, de * k));
+  camara.position.copy(controles.target).add(V3(L * Math.cos(e) * Math.sin(a), L * Math.sin(e), L * Math.cos(e) * Math.cos(a)));
+}
 const inercia = [new Inercia(), new Inercia()];
 
 // ---------- Rolling as a unit (sweeps, upa) ----------
@@ -188,6 +218,7 @@ renderer.domElement.addEventListener('wheel', () => { zoomManual = true; }, { pa
 renderer.domElement.addEventListener('touchstart', e => { if (e.touches.length > 1) zoomManual = true; }, { passive: true });
 function bucle() {
   if (!tweens.length) ayuda = [1, 1];
+  if (sim) sim.llega = exacto(actual) || (tweens.length === 1 && tweens[0].t > .85 && exacto(tweens[0].destino));
   const ahora = performance.now();
   const dt = Math.min(.05, (ahora - reloj) / 1000); reloj = ahora;
   if (tweens.length) {
@@ -212,7 +243,7 @@ function bucle() {
   }
   const J = resolverContactos(cmd, luch);
   for (let i = 0; i < 2; i++) luch[i].aplicar(cmd[i], J[i]);
-  if (sim) { sim.paso(luch.map(L => sim.referencia(L)), dt, ayuda); sim.dibujar(); }
+  if (sim) { sim.paso(referencias(cmd), dt, ayuda); sim.dibujar(); }
   // La cámara sigue suavemente el centro de los dos cuerpos
   const centro = luch[0].B.Spine2.getWorldPosition(V3()).add(luch[1].B.Spine2.getWorldPosition(V3())).multiplyScalar(.5);
   centro.y = Math.max(.25, Math.min(1, centro.y * .8));
@@ -221,10 +252,17 @@ function bucle() {
     const alto = Math.max(...[0, 1].map(i => luch[i].B.Head.getWorldPosition(V3()).y));
     const quiere = (innerWidth < innerHeight ? 3.1 : 2.7) + Math.max(0, Math.min(1, (alto - .7) / .9)) * .8;
     const d = camara.position.clone().sub(controles.target), L = d.length();
-    camara.position.copy(controles.target).addScaledVector(d, 1 + (quiere / L - 1) * .03);
+    // heads, hands and knees of both always inside the screen
+    let borde = 0; for (const l of luch) for (const b of ['Head', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg']) borde = Math.max(borde, Math.abs(l.B[b].getWorldPosition(V3()).project(camara).x));
+    const cabe = Math.min(4.6, Math.max(quiere, L * Math.min(1.5, borde / .68)));
+    camara.position.copy(controles.target).addScaledVector(d, 1 + (cabe / L - 1) * .03);
   }
+  quietos = tweens.length ? 0 : quietos + dt;
+  girarCamara(dt);
   controles.update();
   encuadre();
+  pintarMarcas();
+  if (!tweens.length) fotos.una();
   renderer.render(escena, camara);
   requestAnimationFrame(bucle);
 }
@@ -240,7 +278,7 @@ if (VISTA) {
   }
   if (params.get('cam')) camara.position.set(...params.get('cam').split(',').map(Number));
   const encuadrar = () => { const c = luch[0].B.Spine2.getWorldPosition(V3()).add(luch[1].B.Spine2.getWorldPosition(V3())).multiplyScalar(.5); controles.target.set(c.x, Math.max(.25, c.y * .8), c.z); controles.update(); };
-  const plantar = est => { const e = est.map(copiarEst), J = resolverContactos(e, luch); return luch.map((L, i) => { L.aplicar(e[i], J[i]); return MJ && sim.referencia(L); }); };
+  const plantar = est => { const e = est.map(copiarEst), J = resolverContactos(e, luch); luch.forEach((L, i) => L.aplicar(e[i], J[i])); return MJ && referencias(e); };
   if (MJ && params.get('fis') !== '0') {   // simulate the way from another position (default: standing) and let it settle
     const desde = estPose(params.get('desde') || 'pie', params.has('dtop') ? +params.get('dtop') : params.get('desde') ? top : 0), hasta = alinear(actual, desde);
     const seg = +(params.get('seg') || 2.5), t0 = performance.now(); let pasos = 0, peor = '';
@@ -248,10 +286,12 @@ if (VISTA) {
     if (params.get('desde')) { const p0 = estPose('pie', 0), h0 = alinear(desde, p0); desde.splice(0, 2, ...h0); hasta.splice(0, 2, ...alinear(actual, desde)); for (let t = 0; t < .7; t += .02) sim.paso(plantar(desde), .02); }
     const cam = params.get('tec') ? TECNICAS.find(t => t.id === params.get('tec')).camino : undefined;
     pr = trayecto(desde, estPose(VISTA, top), cam, +(params.get('quien') || 0)); hasta.splice(0, 2, ...pr.destino);
-    for (let t = 0; t < seg; t += .02) { const refs = plantar(pr.en(Math.min(1, t / 1.5))); pasos += sim.paso(refs, .02); }
+    for (let t = 0; t < seg; t += .02) { const refs = plantar(pr.en(Math.min(1, t / 1.5))); sim.llega = t > 1.3; pasos += sim.paso(refs, .02); }
     const ms = (performance.now() - t0) / pasos;
     console.log('MEDIDA', VISTA, sim.medir(plantar(hasta)), '| ms/step', ms.toFixed(2));
-    sim.dibujar();
+    window.MEDIDA = VISTA + ' ' + sim.errores().filter(x => x.d > 4 || x.giro > 60).map(x => 'TB'[x.i ^ top] + ' ' + x.txt + ' ' + x.d.toFixed(0) + 'cm ' + x.giro.toFixed(0) + '°').join('; ');
+    sim.dedosYa = true; sim.dibujar();
+    window.CAMARA = (az, el, dist) => { const a = az * Math.PI / 180, b = el * Math.PI / 180, t = controles.target; camara.position.set(t.x + dist * Math.cos(b) * Math.sin(a), t.y + dist * Math.sin(b), t.z + dist * Math.cos(b) * Math.cos(a)); controles.update(); renderer.render(escena, camara); return renderer.domElement.toDataURL('image/png'); };
   } else plantar(actual);
   encuadrar();
   const pintar = () => { renderer.render(escena, camara); requestAnimationFrame(pintar); };
@@ -259,13 +299,16 @@ if (VISTA) {
   return;
 }
 
+if (RESOLVIENDO) { window.LAB = { luch, sim, estPose, camara, renderer, escena, controles, referencias }; console.log('LAB'); return; }
+
 // Who plays the "top" role in the final pose of a submission
 const topDe = (t, i, top) => top != null ? top : t.ataca === 'B' ? 1 - i : i;
 const poseFinal = (t, i, top) => t.a === 'SUB' ? (t.anim ? estPose(t.anim, topDe(t, i, top)) : null) : estPose(t.a, resultado(t, i, true, { pos: t.desde[0], top }).top);
 // ---------- Batch test: ?lote=1 (or ids) simulates techniques and logs the numbers; ?busca=1 also tries every way to move ----------
 if (params.has('lote') || params.has('busca') || params.has('cadena')) {
-  const plantar = est => { const e = est.map(copiarEst), J = resolverContactos(e, luch); return luch.map((L, i) => { L.aplicar(e[i], J[i]); return sim.referencia(L); }); };
-  const correr = (pl, dur, extra, tec, quien) => { for (let t = 0; t < dur + extra; t += .02) { const k = Math.min(1, t / dur); sim.paso(plantar(pl.en(k)), .02, control(tec, quien, k)); } return pl.destino; };
+  const plantar = est => { const e = est.map(copiarEst), J = resolverContactos(e, luch); luch.forEach((L, i) => L.aplicar(e[i], J[i])); return referencias(e); };
+  const correr = (pl, dur, extra, tec, quien) => { for (let t = 0; t < dur + extra; t += .02) { const k = Math.min(1, t / dur); sim.llega = k > .85 && exacto(pl.destino || pl.en(1)); sim.paso(plantar(pl.en(k)), .02, control(tec, quien, k)); if (params.has('traza') && Math.round(t / .02) % 10 === 0) { const [I, pp] = params.get('traza').split(','), i = +I, l = pp.slice(-1), r = plantar(pl.en(k))[i], f = sim.F[i], q = sim.d.qpos;
+      console.log('T', t.toFixed(1), sim.llega, 'pie', (100 * r.X[pp].distanceTo(sim.posicion(i, pp))).toFixed(0), 'rod', (100 * r.X['pierna' + l].distanceTo(sim.posicion(i, 'pierna' + l))).toFixed(0), 'pel', (100 * r.X.pelvis.distanceTo(sim.posicion(i, 'pelvis'))).toFixed(0), 'dq', (r.Q.pelvis.angleTo(sim.marcoSim(f.cuerpo.pelvis).q) / DEG).toFixed(0), 'libre', sim.traba[i][pp].libre.toFixed(1), 'mano', sim.agarrados, Object.keys(r.a).filter(n => new RegExp('(cadera|rodilla|tobillo)' + l).test(n)).map(n => n.replace('cadera', 'c').replace('rodilla', 'r') + ' ' + (r.a[n] / DEG).toFixed(0) + '/' + (q[f.q[n]] / DEG).toFixed(0)).join(' '), 'ref', r.X[pp].toArray().map(v => v.toFixed(2)).join(), 'sim', sim.posicion(i, pp).toArray().map(v => v.toFixed(2)).join()); } } return pl.destino; };
   const FALLA = params.has('fallas');   // ?busca=1&fallas: search how a failed attempt lands
   const probar = (t, c, v = 0) => {
     const pos = t.desde[0], top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1);
@@ -277,7 +320,7 @@ if (params.has('lote') || params.has('busca') || params.has('cadena')) {
     for (const k of t.claves) e = correr(trayecto(e, estPose(k, POSES[k].A ? 0 : top), undefined, 0), .75, 0);
     const dest = poseFinal(t, 0, top) || e;
     if (FALLA) { const d = alinear(dest, e), m = e.map((x, j) => mezclar(x, d[j], .45, 0)), f = resultado(t, 0, false, { pos, top }); if (!t.claves.length) e = correr(trayecto(e, m), .8, 0); e = correr(trayecto(e, estPose(f.pos, f.top), c, 0), 1.3, .8); }
-    else e = correr(trayecto(e, dest, c, 0), 1.5, .8, t, 0);
+    else e = correr(trayecto(e, dest, c, 0), 1.5, 1.3, t, 0);
     const r = plantar(e);
     return { nota: sim.nota(r), txt: pos + '>' + (t.anim || t.a) + ' libre ' + sim.libre.toFixed(1) + ' ' + sim.medir(r) };
   };
@@ -291,8 +334,8 @@ if (params.has('lote') || params.has('busca') || params.has('cadena')) {
       let r = resultado(t, i, exito, st);
       const ok = poseFinal(t, i, st.top) || e;
       sim.libre = 0;
-      if (exito) e = correr(trayecto(e, ok, t.camino, i), 1.5, .5, t, i);
-      else { const d = alinear(ok, e), m = e.map((x, j) => mezclar(x, d[j], .45, 0)); e = correr(trayecto(e, m), .8, 0); e = correr(trayecto(e, estPose(r.pos, r.top), r.pos !== st.pos || r.top !== st.top ? t.caminoF : undefined, i), 1.3, .6); }
+      if (exito) e = correr(trayecto(e, ok, t.camino, i), 1.5, 1.2, t, i);
+      else { const d = alinear(ok, e), m = e.map((x, j) => mezclar(x, d[j], .45, 0)); e = correr(trayecto(e, m), .8, 0); e = correr(trayecto(e, estPose(r.pos, r.top), r.pos !== st.pos || r.top !== st.top ? t.caminoF : undefined, i), 1.3, 1.2); }
       const nota = sim.nota(plantar(e)); suma.push(nota);
       const linea = `${n} ${st.pos}/${st.top} ${t.id}/${i} ${exito ? 'ok' : 'falla'} > ${r.sub ? 'SUB' : r.pos} nota ${nota.toFixed(0)} libre ${sim.libre.toFixed(1)} ${sim.medir(plantar(e))}`;
       if (nota > 60) peores.push(linea);
@@ -404,19 +447,34 @@ function pintarTurno(i, ops) {
   for (const t of lista) {
     const p = P(t, i), w = document.createElement('div');
     w.className = 'opw' + (t === mejor ? ' pista' : '');
-    w.innerHTML = `<div class="f0"><button class="op">${iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${nomT(t)}</span>
+    w.innerHTML = `<div class="f0"><button class="op">${destinoDe(t, i, true) ? `<span class="mini" style="--c:${(TIPOS[t.tipo] || {}).color || '#4cc9f0'}"><img alt="">${iconoTipo(t.tipo)}</span>` : iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${nomT(t)}</span>
         <span class="sub"><span class="gasto" title="${tr('Energy it costs', 'Energía que gasta')}">${icono('rayo')}${t.clase === 'hold' || t.clase === 'esperar' ? '+' : costo(t)}</span> · ${nomTipo(t.tipo)}${t.pts ? ' · +' + t.pts : ''}${t.clase ? '' : ' · ' + textoResultado(t, i)}</span></span>
         ${verPct ? `<span class="pctc"><span class="pct">${pct(p)}</span><span class="barrita"><i style="width:${p * 100}%;background:${colorPct(p)}"></i></span></span>` : ''}</button>
       <button class="mas" title="${tr('What is it?', '¿Qué es?')}" aria-label="${tr('Details', 'Detalles')}">${icono('info')}</button></div>
       <div class="det"></div>`;
     w.querySelector('.op').onclick = () => jugar(i, t);
-    w.querySelector('.mas').onclick = () => { const d = w.querySelector('.det'); d.innerHTML = detalle(t, i); d.classList.toggle('ver'); };
+    w.querySelector('.mas').onclick = () => { const d = w.querySelector('.det'); d.innerHTML = detalle(t, i); d.classList.toggle('ver'); pedirFotos(d); if (d.classList.contains('ver')) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     cont.appendChild(w);
+    const mini = w.querySelector('.mini img'), D = mini && destinoDe(t, i, true); if (D) fotos.pedir(mini, D.clave, D.top);
   }
+}
+// The picture of the place where a move ends: { clave, top, donde } (null for moves that do not change the position)
+function destinoDe(t, i, exito) {
+  if (t.clase) return null;
+  if (exito && t.a === 'SUB') return t.anim && POSTURAS[t.anim] ? { clave: t.anim, top: topDe(t, i, estado.top), donde: nomT(t) } : null;
+  const r = resultado(t, i, exito, estado); return POSTURAS[r.pos] ? { clave: r.pos, top: r.top, donde: dondeQueda(r, i) } : null;
+}
+const pedirFotos = d => d.querySelectorAll('img[data-clave]').forEach(g => fotos.pedir(g, g.dataset.clave, +g.dataset.top));
+function fichaFotos(t, i) {
+  const una = (D, color, tit) => D ? `<figure class="foto" style="--c:${color}"><div><img alt="" data-clave="${D.clave}" data-top="${D.top ?? 0}"></div><figcaption><b>${tit}</b>${D.donde}</figcaption></figure>` : '';
+  const si = destinoDe(t, i, true), no = destinoDe(t, i, false); if (!si) return '';
+  const [r1, r2] = Object.keys(POSTURAS[si.clave]), est = []; est[si.top ?? 0] = { enl: enlacesDe(si.clave, r1).map(e => ({ e, w: 1 })) }; est[1 - (si.top ?? 0)] = { enl: enlacesDe(si.clave, r2).map(e => ({ e, w: 1 })) };
+  const cs = contactos(est, i).filter(c => c.i === i);
+  return `<div class="fotos">${una(si, 'var(--bien)', tr('If it works', 'Si sale'))}${una(no, 'var(--mal)', tr('If it fails', 'Si falla'))}</div>` + (cs.length ? `<p><b>${tr('Your grips there', 'Tus agarres ahí')}:</b></p>${cs.map(c => `<div class="ag"><i class="punto" style="background:${personajes[i].color};margin-top:4px"></i>${tr(...c.txt)}</div>`).join('')}` : '');
 }
 // What a technique is, in the current moment
 function detalle(t, i) {
-  let h = `<p>${descT(t)}</p><p><b>${tr('Why use it', 'Para qué sirve')}:</b> ${tipT(t)}</p>`;
+  let h = `${fichaFotos(t, i)}<p>${descT(t)}</p><p><b>${tr('Why use it', 'Para qué sirve')}:</b> ${tipT(t)}</p>`;
   if (!t.clase) h += `<p><b>${tr('If it works', 'Si sale')}:</b> ${dondeQueda(resultado(t, i, true, estado), i)}${t.pts ? ` (+${t.pts} ${tr('points', 'puntos')})` : ''}. <b>${tr('If it fails', 'Si falla')}:</b> ${t.fallo ? dondeQueda(resultado(t, i, false, estado), i) : tr('the position does not change', 'la posición no cambia')}.</p>`;
   if (verPct) { const f = factores(t, i); if (f.length) h += `<p><b>${tr('What changes the chance now', 'Qué cambia la probabilidad ahora')}:</b> ${f.join('; ')}.</p>`; }
   if (!t.clase) h += `<p class="peq">${tr('Source', 'Fuente')}: ${FUENTES[t.src].corto === 'Estimate' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`;
@@ -466,6 +524,7 @@ function pintarLog() {
   $('log').innerHTML = estado.log.length ? estado.log.slice().reverse().map(l => `<div class="${l.clase}">${l.ic}<div>${l.f()}</div></div>`).join('') : `<div class="vacio">${tr('No moves yet.', 'Todavía no hay movimientos.')}</div>`;
 }
 function panelEstado(est, ic, titulo) {
+  if (est === 'accion') { $('panel').classList.remove('agarres'); $('bAgarres').classList.remove('on'); }
   $('panel').dataset.estado = est;
   $('cabIc').innerHTML = ic;
   $('panelTitulo').textContent = titulo;
@@ -550,7 +609,7 @@ function explicarDefensa(i, t, exito) {
 function gesto(t, i) {
   const est = actual.map(copiarEst), e = est[i], J = luch.map((L, k) => L.marcos(est[k])), yo = J[i], el = J[1 - i], s = luch[i].s;
   const en = (m, x, y, z) => V3(x * s, y * s, z * s).applyQuaternion(m.q).add(m.p);
-  const mano = (k, p) => { e.obj[k] = p; };
+  const mano = (k, p) => { e.obj[k] = p; e.ang = e.ang.map(x => ({ ...x, sin: new Set([...(x.sin || []), k]) })); e.enl = e.enl.filter(x => x.e.A.parte !== 'mano' + k[1]); };
   const c = t.clase, lib = !['tortuga', 'frente'].includes(estado.pos) || rolDe(i) === 'top';
   if (c === 'hold') { e.p.y -= .03; e.col[0] = Math.min(45, e.col[0] + 9); }
   else if (c === 'esperar') { e.col[0] += 5; e.cue[0] += 8; }
@@ -720,15 +779,18 @@ async function verTecnica(t, pos = t.desde[0]) {
 // ---------- Menús ----------
 function abrir(id) { $(id).classList.add('ver'); }
 function cerrar(id) { $(id).classList.remove('ver'); }
-const AJ = ['modo', 'dif', 'turnos', 'verpct', 'pista', 'vel', 'calidad'], idAj = k => 'a' + k[0].toUpperCase() + k.slice(1);
+const AJ = ['modo', 'dif', 'turnos', 'verpct', 'pista', 'marcas', 'gira', 'vel', 'calidad'], idAj = k => 'a' + k[0].toUpperCase() + k.slice(1);
 $('bMenu').innerHTML = icono('menu'); $('bHist').innerHTML = icono('historial'); $('bInfoPos').innerHTML = icono('info');
 document.querySelectorAll('[data-cierra]').forEach(b => { b.innerHTML = icono('cerrar'); b.onclick = () => cerrar(b.dataset.cierra); });
 aplicarIdioma();
 $('bIdioma').onclick = () => {
   IDIOMA = IDIOMA === 'en' ? 'es' : 'en'; guardar('idioma', IDIOMA);
-  aplicarIdioma(); actualizarMarcador(); repintarPanel();
+  aplicarIdioma(); actualizarMarcador(); repintarPanel(); if ($('panel').classList.contains('agarres')) pintarAgarres();
   if (estado.fin) pintarFin();
 };
+const pintarAgarres = () => { $('agarres').innerHTML = listaAgarres(verAgarres(), j => personajes[j].color, nomF) || `<p class="nadie">${tr('No grips yet.', 'Todavía no hay agarres.')}</p>`; };
+$('bAgarres').innerHTML = icono('mano');
+$('bAgarres').onclick = () => { const on = $('panel').classList.toggle('agarres'); $('bAgarres').classList.toggle('on', on); if (on) pintarAgarres(); };
 $('bPct').onclick = () => { verPct = !verPct; repintarPanel(); };
 $('bTecPct').onclick = () => { tecPct = !tecPct; pintarTecnicas(); };
 $('bMenu').onclick = () => abrir('menu');
@@ -746,7 +808,7 @@ $('bVerTec').onclick = () => { cerrar('mFin'); pintarTecnicas(); abrir('mTecnica
 $('bAjustes').onclick = () => { for (const k of AJ) $(idAj(k)).value = String(ajustes[k]); abrir('mAjustes'); };
 $('bAjOk').onclick = () => {
   const antes = ajustes.calidad;
-  for (const k of AJ) { const v = $(idAj(k)).value; ajustes[k] = ['turnos', 'verpct', 'pista', 'vel'].includes(k) ? +v : v; }
+  for (const k of AJ) { const v = $(idAj(k)).value; ajustes[k] = ['turnos', 'verpct', 'pista', 'marcas', 'gira', 'vel'].includes(k) ? +v : v; }
   guardar('ajustes', ajustes);
   cerrar('mAjustes');
   if (antes !== ajustes.calidad) location.reload();

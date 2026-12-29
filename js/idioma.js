@@ -33,6 +33,8 @@ const AYUDA = {
   en: `<p>A turn-based jiu-jitsu match. You control one fighter and the computer the other. Every match starts <b>standing</b> and goes through positions until the <b>submission</b> or the last turn.</p>
   <h3>Each turn, decide what you want</h3><div class="leyenda grande" data-int></div>
   <p>Then choose the technique. The success chance is <b>hidden</b>, so you learn to judge it yourself. The <b>%</b> button shows it for that turn. After every choice the <b>coach</b> tells you the chance and if there was something better.</p>
+  <h3>Who holds what, and where you are going</h3>
+  <p>The <b>numbers on the bodies</b> mark every grip, hook and lock, in the color of the fighter who makes it. The <b>hand</b> button reads them out. The small picture on each move is the position it takes you to; the <b>i</b> button shows it big, with what happens if it fails and the grips you need. Drag to turn the camera, pinch to zoom.</p>
   <h3>Energy</h3>
   <p>The bar under each name is the energy. Every technique costs energy, and defending one too. Being under mount or side control tires you every turn. A tired fighter attacks worse and defends worse, so <b>holding</b> a good position to wear the opponent down is a real plan. Three holds in a row in the same place is stalling: 2 points for the opponent.</p>
   <h3>Defending and setting up</h3>
@@ -44,6 +46,8 @@ const AYUDA = {
   es: `<p>Una pelea de jiu-jitsu por turnos. Vos controlás a un luchador y la computadora al otro. Siempre se empieza <b>de pie</b> y se pasa por posiciones hasta la <b>sumisión</b> o el último turno.</p>
   <h3>En cada turno, decidí qué querés</h3><div class="leyenda grande" data-int></div>
   <p>Después elegís la técnica. La probabilidad está <b>escondida</b>, para que aprendas a calcularla vos. El botón <b>%</b> la muestra por ese turno. Después de cada elección el <b>entrenador</b> te dice la probabilidad y si había algo mejor.</p>
+  <h3>Quién agarra qué, y a dónde vas</h3>
+  <p>Los <b>números sobre los cuerpos</b> marcan cada agarre, gancho y candado, con el color del que lo hace. El botón de la <b>mano</b> los explica. La foto chica de cada movimiento es la posición a la que te lleva; el botón <b>i</b> la muestra grande, con lo que pasa si falla y los agarres que necesitás. Arrastrá para girar la cámara y pellizcá para acercar.</p>
   <h3>Energía</h3>
   <p>La barra debajo de cada nombre es la energía. Cada técnica gasta energía, y defenderse también. Estar debajo de la montada o de cien kilos te cansa todos los turnos. El que está cansado ataca peor y defiende peor, así que <b>aguantar</b> en una buena posición para cansar al otro es un plan de verdad. Tres veces seguidas en el mismo lugar es falta de combatividad: 2 puntos para el rival.</p>
   <h3>Defender y preparar</h3>

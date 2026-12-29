@@ -75,7 +75,8 @@ function resolverContactos(ests, luch) {
     const V = J.map((j, i) => luch[i].volumenes(j));
 
     // Trunk against trunk: they may press in a little (soft tissue) but not pass through.
-    if (it === 0) {
+    const fijo = ests.map(e => (e.ang || []).reduce((s, x) => s + x.w, 0) > .9);   // solved positions already respect the contacts
+    if (it === 0 && !(fijo[0] && fijo[1])) {
       const [A, B] = [V[0][0], V[1][0]];
       const [c1, c2] = segmentosCercanos(A.a, A.b, B.a, B.b);
       const d = c1.distanceTo(c2), min = (A.r + B.r) * .72;
@@ -87,6 +88,7 @@ function resolverContactos(ests, luch) {
     }
 
     for (const i of [0, 1]) {
+      if (fijo[i]) continue;
       const e = ests[i], L = luch[i], s = L.s, g = L.g, Ji = J[i], M = Ji.M;
       // Mat: trunk, shoulders and head stay above the floor.
       const pts = [[M.pelvis.p, .11 * s * g], [M.abdomen.p, .115 * s * g], [M.pecho.p, .12 * s * g], [M.cabeza.p, .1 * s],

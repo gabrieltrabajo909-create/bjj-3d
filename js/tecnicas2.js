@@ -90,7 +90,7 @@ N('tirar_dlr', 'Pull De la Riva guard', 'Llamar a la guardia De la Riva', 'pie',
   'Grip the sleeve, sit and hook the front leg from the outside.|Agarrá la manga, sentate y enganchá la pierna adelantada por afuera.',
   'Good against opponents who stand and pass slowly.|Buena contra rivales que pasan parados y despacio.',
   'Turn your knee out and clear the hook before they settle.|Girá la rodilla afuera y sacá el gancho antes de que se acomode.');
-N('guil_pie', 'Standing guillotine', 'Guillotina de pie', 'pie', 'n', 'SUB', null, 0, .11, SUB, { f: .3, h: .1 }, RIV('gc'), 'sub_guillotina', 'EST',
+N('guil_pie', 'Standing guillotine', 'Guillotina de pie', 'pie', 'n', 'SUB', null, 0, .11, SUB, { f: .3, h: .1 }, RIV('gc'), 'sub_guil_pie', 'EST',
   'Catch the neck when the head drops, lock your hands and jump to guard.|Atrapá el cuello cuando baja la cabeza, cerrá las manos y saltá a la guardia.',
   'Punishes lazy shots. If it fails you are on the bottom.|Castiga las entradas flojas. Si falla quedás abajo.',
   'Head up and to the outside; walk to the side opposite the choke.|Cabeza arriba y hacia afuera; caminá hacia el lado contrario al ahorque.', { ataca: 'T' });
@@ -286,11 +286,11 @@ N('rodilla_media', 'Knee slice from half guard', 'Corte de rodilla desde media',
   'Underhook, turn the knee to the mat and slide it over the thigh.|Brazo por debajo, rodilla hacia el piso y deslizala por encima del muslo.',
   'One of the most used passes in no-gi.|Uno de los pases más usados en no-gi.',
   'Win the underhook and block the knee.|Ganá el brazo por debajo y frená la rodilla.');
-N('darce_media', 'D\'Arce from half guard', 'D\'Arce desde media guardia', 'media', 'top', 'SUB', null, 0, .20, SUB, { f: .15, h: .15 }, null, 'sub_kata_media', 'GC',
+N('darce_media', 'D\'Arce from half guard', 'D\'Arce desde media guardia', 'media', 'top', 'SUB', null, 0, .20, SUB, { f: .15, h: .15 }, null, 'sub_darce_media', 'GC',
   'When they underhook, thread your arm under theirs and behind the neck.|Cuando mete el brazo por debajo, pasá el tuyo por debajo del suyo y detrás del cuello.',
   'Punishes exactly what half guard needs: the underhook.|Castiga justo lo que necesita la media guardia: el brazo por debajo.',
   'Keep the underhook elbow close to your ribs.|El codo del brazo por debajo, pegado a las costillas.');
-N('kimura_mt', 'Kimura from top half', 'Kimura desde arriba en media', 'media', 'top', 'SUB', null, 0, .17, SUB, { f: .35 }, null, 'sub_kata_media', 'GC',
+N('kimura_mt', 'Kimura from top half', 'Kimura desde arriba en media', 'media', 'top', 'SUB', null, 0, .17, SUB, { f: .35 }, null, 'sub_kimura_cien', 'GC',
   'Catch the wrist of the framing arm and lock the figure four.|Atrapá la muñeca del brazo que hace marco y cerrá la figura cuatro.',
   'Even without the finish, the grip helps you pass.|Aunque no finalices, el agarre te ayuda a pasar.',
   'Hide the hand on your belt.|Escondé la mano en tu cinturón.');
@@ -308,7 +308,7 @@ N('armbar_lejos', 'Far-side armbar', 'Armbar al brazo lejano', 'cien', 'top', 'S
   'Hook the outside arm, spin around the head and sit back.|Pescá el brazo de afuera, girá alrededor de la cabeza y sentate.',
   'Fish the far arm when they push your neck. Missing it costs the position.|Pescá el brazo lejano cuando te empuja el cuello. Si falla perdés la posición.',
   'Do not push with a straight arm.|No empujes con el brazo estirado.');
-N('ezequiel_cien', 'Ezekiel from side control', 'Ezequiel desde cien kilos', 'cien', 'top', 'SUB', null, 0, .14, SUB, { f: .2 }, null, 'sub_kata_cien', 'EST',
+N('ezequiel_cien', 'Ezekiel from side control', 'Ezequiel desde cien kilos', 'cien', 'top', 'SUB', null, 0, .14, SUB, { f: .2 }, null, 'sub_ezequiel_cien', 'EST',
   'Arm behind the head, hold your sleeve and push the forearm over the throat.|Brazo detrás de la cabeza, agarrá tu manga y pasá el antebrazo por la garganta.',
   'Hidden and low risk.|Disimulada y de poco riesgo.',
   'Both hands under the forearm and turn in.|Las dos manos bajo el antebrazo y girá hacia él.');
@@ -376,7 +376,7 @@ N('cien_rod', 'Settle back to side control', 'Volver a cien kilos', 'rodilla', '
   'Drop the hip and go back chest to chest.|Bajá la cadera y volvé pecho contra pecho.',
   'The safe choice when they start to escape.|La opción segura cuando empieza a escaparse.',
   'Keep the knee in when the weight moves.|Dejá la rodilla adentro cuando se mueve el peso.');
-N('beisbol', 'Baseball bat choke', 'Estrangulación bate de béisbol', 'rodilla', 'top', 'SUB', null, 0, .15, SUB, { f: .15 }, null, 'sub_kata_cien', 'EST',
+N('beisbol', 'Baseball bat choke', 'Estrangulación bate de béisbol', 'rodilla', 'top', 'SUB', null, 0, .15, SUB, { f: .15 }, null, 'sub_beisbol', 'EST',
   'Both hands on the collar like a bat, then turn toward the head.|Las dos manos en la solapa como un bate y girá hacia la cabeza.',
   'A gi choke set up while they worry about the knee.|Estrangulación con gi mientras el rival se preocupa por la rodilla.',
   'Break the first collar grip.|Rompé el primer agarre de solapa.');
@@ -406,7 +406,7 @@ N('kata_mont', 'Arm triangle from mount', 'Triángulo de brazo desde la montada'
   'Push the elbow across the face, lock the head and arm, and step off to the side.|Empujá el codo cruzando la cara, cerrá cabeza y brazo y bajate al costado.',
   'If it fails you still have side control.|Si falla, todavía tenés cien kilos.',
   'Keep the elbows on your ribs.|Los codos pegados a las costillas.');
-N('ezequiel_mont', 'Ezekiel from mount', 'Ezequiel desde la montada', 'montada', 'top', 'SUB', null, 0, .24, SUB, { f: .15 }, null, 'sub_cruzada_mont', 'GC',
+N('ezequiel_mont', 'Ezekiel from mount', 'Ezequiel desde la montada', 'montada', 'top', 'SUB', null, 0, .24, SUB, { f: .15 }, null, 'sub_ezequiel_mont', 'GC',
   'One arm behind the head, hold your sleeve or fist and drive the other hand across the throat.|Un brazo detrás de la cabeza, agarrá tu manga o puño y pasá la otra mano por la garganta.',
   'It had the best rate of 2025 (47%), but with few attempts, so here it is lowered.|Tuvo el mejor porcentaje de 2025 (47%), pero con pocos intentos, así que acá está rebajado.',
   'Keep the chin down and both hands under the arm.|Mentón abajo y las dos manos bajo el brazo.');
@@ -414,7 +414,7 @@ N('triang_mont', 'Mounted triangle', 'Triángulo montado', 'montada', 'top', 'SU
   'Slide a knee over the arm, pass the shin behind the neck and lock.|Pasá una rodilla por encima del brazo, la canilla por detrás del cuello y cerrá.',
   'Very strong once locked; losing balance puts you on the bottom.|Muy fuerte una vez cerrado; si perdés el equilibrio quedás abajo.',
   'Do not let the elbow leave your side.|No dejes que el codo se despegue del cuerpo.');
-N('kimura_mont', 'Kimura from mount', 'Kimura desde la montada', 'montada', 'top', 'SUB', null, 0, .15, SUB, { f: .35 }, null, 'sub_americana_mont', 'EST',
+N('kimura_mont', 'Kimura from mount', 'Kimura desde la montada', 'montada', 'top', 'SUB', null, 0, .15, SUB, { f: .35 }, null, 'sub_kimura_mont', 'EST',
   'When the arm points to the hips, lock it and rotate up.|Cuando el brazo apunta a la cadera, cerrá la llave y rotá hacia arriba.',
   'The other half of the americana.|La otra mitad de la americana.',
   'Hands on your chest, elbows closed.|Manos en el pecho y codos cerrados.');
@@ -440,7 +440,7 @@ N('pie_mont', 'Ankle lock on crossed feet', 'Llave al pie cruzado', 'montada', '
   'Never cross your feet.|Nunca cruces los pies.');
 
 // ---------- Back control ----------
-N('corta', 'Short choke', 'Estrangulación corta', 'espalda', 'top', 'SUB', null, 0, .24, SUB, { f: .25 }, null, 'sub_mataleon', 'EST',
+N('corta', 'Short choke', 'Estrangulación corta', 'espalda', 'top', 'SUB', null, 0, .24, SUB, { f: .25 }, null, 'sub_corta', 'EST',
   'Without the second arm behind the head: join your hands at the shoulder and squeeze.|Sin el segundo brazo detrás de la cabeza: juntá las manos en el hombro y apretá.',
   'For when they control your second hand.|Para cuando te controla la segunda mano.',
   'Two hands on the choking arm.|Las dos manos en el brazo que ahorca.');
@@ -448,7 +448,7 @@ N('armbar_esp', 'Armbar from the back', 'Armbar desde la espalda', 'espalda', 't
   'Lock the arm that defends the neck, turn sideways and swing the leg over the head.|Atrapá el brazo que defiende el cuello, girá de costado y pasá la pierna por la cabeza.',
   'They defend the choke with the arms: take one. You risk the back.|Defiende el cuello con los brazos: llevate uno. Arriesgás la espalda.',
   'Turn into the attacker and stack.|Girá hacia el atacante y subite encima.');
-N('triang_esp', 'Rear triangle', 'Triángulo desde la espalda', 'espalda', 'top', 'SUB', null, 0, .15, SUB, { h: .3 }, null, 'sub_arco', 'EST',
+N('triang_esp', 'Rear triangle', 'Triángulo desde la espalda', 'espalda', 'top', 'SUB', null, 0, .15, SUB, { h: .3 }, null, 'sub_triang_esp', 'EST',
   'Trap an arm with your leg and lock the triangle from behind.|Atrapá un brazo con la pierna y cerrá el triángulo desde atrás.',
   'Long legs. With an arm trapped, the choke is also easier.|Para piernas largas. Con un brazo atrapado también es más fácil ahorcar.',
   'Keep both elbows inside.|Los dos codos adentro.');
@@ -470,11 +470,11 @@ N('frente_tort', 'Go to the front headlock', 'Ir al control frontal', 'tortuga',
   'Spin to the head and lock the chin and the arm.|Girá hacia la cabeza y agarrá el mentón y el brazo.',
   'Opens anaconda, D\'Arce and guillotine.|Abre anaconda, D\'Arce y guillotina.',
   'Follow the head and sit back.|Seguilo con la cabeza y sentate atrás.');
-N('darce_tort', 'D\'Arce on the turtle', 'D\'Arce contra la tortuga', 'tortuga', 'top', 'SUB', null, 0, .17, SUB, { f: .15, h: .15 }, null, 'sub_reloj', 'GC',
+N('darce_tort', 'D\'Arce on the turtle', 'D\'Arce contra la tortuga', 'tortuga', 'top', 'SUB', null, 0, .17, SUB, { f: .15, h: .15 }, null, 'sub_darce', 'GC',
   'Thread the arm behind the near arm and the neck and fall to the side.|Pasá el brazo por detrás del brazo cercano y del cuello y caé de costado.',
   'Good when the elbows open.|Buena cuando se abren los codos.',
   'Elbows on the knees.|Codos en las rodillas.');
-N('crucifijo', 'Crucifix choke', 'Crucifijo', 'tortuga', 'top', 'SUB', null, 0, .14, SUB, { h: .1 }, null, 'sub_reloj', 'EST',
+N('crucifijo', 'Crucifix choke', 'Crucifijo', 'tortuga', 'top', 'SUB', null, 0, .14, SUB, { h: .1 }, null, 'sub_crucifijo', 'EST',
   'Trap one arm with your legs and the other with your arm, then choke.|Atrapá un brazo con las piernas y el otro con tu brazo, y estrangulá.',
   'With both arms trapped nobody defends the neck; getting there is the hard part.|Con los dos brazos atrapados nadie defiende el cuello; lo difícil es llegar.',
   'Do not leave the near elbow open.|No dejes abierto el codo cercano.');
@@ -618,7 +618,7 @@ N('aoki', 'Aoki lock', 'Llave Aoki', 'ashi', 'bot', 'SUB', null, 0, .28, SUB, { 
   'Foot in the armpit, grip on the heel and twist as in a heel hook with a straight ankle grip.|Pie en la axila, agarrá el talón y torcé mezclando la recta de tobillo con la llave de talón.',
   'New in the list: 34% in 2025, when it was still a surprise, so here it is a little lower.|Nueva en la lista: 34% en 2025, cuando todavía sorprendía, así que acá va un poco más baja.',
   'Stand up and pull the heel out.|Parate y sacá el talón.');
-N('toe_ashi', 'Toe hold', 'Llave de dedos (toe hold)', ['ashi', 'silla'], 'bot', 'SUB', null, 0, .11, SUB, { f: .3 }, null, 'sub_recto', 'EST',
+N('toe_ashi', 'Toe hold', 'Llave de dedos (toe hold)', ['ashi', 'silla'], 'bot', 'SUB', null, 0, .11, SUB, { f: .3 }, null, 'sub_toe', 'EST',
   'Figure four on the toes and bend the foot to the buttock.|Figura cuatro en los dedos y llevá el pie hacia la cola.',
   'Use it when the heel is hidden.|Sirve cuando el talón está escondido.',
   'Extend the leg and hide the toes.|Estirá la pierna y escondé los dedos.');

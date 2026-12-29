@@ -22,6 +22,7 @@ const ROM = {
   codo:    [0, 148],
   antebrazo: [-80, 80],                                    // pronation / supination
   muneca:  [-70, 75],
+  desvio:  [-22, 34],                                      // radial / ulnar deviation
   cadera:  { x: [-130, 20], z: [-30, 48], y: [-40, 50] },  // flexion 130, extension 20, adduction 30, abduction 48, rotation
   rodilla: [0, 148],
   tobillo: { x: [-18, 50], z: [-20, 32] },                 // dorsiflexion 18, plantar flexion 50, eversion 20, inversion 32
@@ -61,7 +62,7 @@ function xmlLuchador(pre, L, actuadores, excl) {
         ${jnt('codo' + l, `0 ${-sx} 0`, ROM.codo, 'codo')}
         ${cap('antebrazo' + l, sx * .02, 0, 0, sx * (la - .03), 0, 0, .036, MASA.antebrazo)}
         <body name="${pre}mano${l}" pos="${n(sx * L.L.antebrazo, 0, 0)}">
-          ${jnt('giro' + l, `${sx} 0 0`, ROM.antebrazo, 'antebrazo')}${jnt('muneca' + l, `0 0 ${-sx}`, ROM.muneca, 'muneca')}
+          ${jnt('giro' + l, `${sx} 0 0`, ROM.antebrazo, 'antebrazo')}${jnt('muneca' + l, `0 0 ${-sx}`, ROM.muneca, 'muneca')}${jnt('desvio' + l, `0 ${sx} 0`, ROM.desvio, 'muneca')}
           ${cap('mano' + l, sx * .03, 0, 0, sx * .085, -.005, 0, .036, MASA.mano)}
         </body></body></body>`;
     const lm = L.L.muslo / e, lt = L.L.tibia / e;
@@ -109,6 +110,8 @@ class Simulador {
   construir(luch) {
     this.liberar();
     this.luch = luch;
+    // Bodies of different sizes cannot copy the solved position to the centimetre: 0..1, how much trunks and limbs give way so that the contacts still close
+    this.dispar = Math.min(1, 4 * Math.abs(luch[0].cfg.altura / luch[1].cfg.altura - 1) + 2 * Math.abs(luch[0].g / luch[1].g - 1) + 2 * Math.abs((luch[0].cfg.altura + luch[1].cfg.altura) / 350 - 1)); this.cede = .25 + .6 * this.dispar;
     const act = [], excl = [];
     const cuerpos = luch.map((L, i) => xmlLuchador('ab'[i] + '_', L, act, excl)).join('\n');
     this.xml = `<mujoco model="bjj"><compiler angle="degree" autolimits="true"/>
@@ -129,7 +132,7 @@ class Simulador {
       for (const p of PARTES) cuerpo[p] = id(val(O.mjOBJ_BODY), pre + p);
       for (const base of ['lumbar', 'dorsal', 'cuello', 'hombroi', 'hombrod', 'caderai', 'caderad', 'tobilloi', 'tobillod'])
         for (const e of ['x', 'z', 'y']) { const n = base + '_' + e; const a = id(val(O.mjOBJ_ACTUATOR), pre + n); if (a >= 0) { act[n] = a; q[n] = jq[id(val(O.mjOBJ_JOINT), pre + n)]; } }
-      for (const n of ['codoi', 'codod', 'giroi', 'girod', 'munecai', 'munecad', 'rodillai', 'rodillad']) { act[n] = id(val(O.mjOBJ_ACTUATOR), pre + n); q[n] = jq[id(val(O.mjOBJ_JOINT), pre + n)]; }
+      for (const n of ['codoi', 'codod', 'giroi', 'girod', 'munecai', 'munecad', 'desvioi', 'desviod', 'rodillai', 'rodillad']) { act[n] = id(val(O.mjOBJ_ACTUATOR), pre + n); q[n] = jq[id(val(O.mjOBJ_JOINT), pre + n)]; }
       return { cuerpo, act, q, raiz: jq[id(val(O.mjOBJ_JOINT), pre + 'raiz')], peso: L.cfg.peso };
     });
     // Geoms of each limb, to free a limb that got trapped behind the opponent (see soltar)
@@ -141,7 +144,7 @@ class Simulador {
     });
     this.geomMano = new Set(this.geoms.flatMap(o => [o.manoi[0], o.manod[0]]));
     this.mano = AGARRES.map(() => ({ t: 0, activo: false, mal: 0 })); this.agarrados = 0;
-    this.traba = luch.map(() => ({})); this.alza = [0, 0];
+    this.traba = luch.map(() => ({})); this.alza = [0, 0]; this.paso2 = 0; this.tTronco = 0; this.llega = false; this.desliza = 0; this.tLlega = 0;
     this.libre = 0;
     this.resto = 0;
     this.listo = false;
@@ -149,7 +152,7 @@ class Simulador {
   liberar() { if (this.d) { this.d.delete(); this.m.delete(); this.d = this.m = null; } }
 
   // Reads what each fighter is trying to do from the posed model: joint angles (inside the human range) and segment positions.
-  referencia(L) {
+  referencia(L, est) {
     const B = L.B, Q = {}, X = {};
     for (const p of PARTES) { const h = B[huesoDe(p)]; Q[p] = h.getWorldQuaternion(new THREE.Quaternion()); X[p] = h.getWorldPosition(V3()); }
     Q.cabeza = B.Head.getWorldQuaternion(new THREE.Quaternion());
@@ -172,11 +175,14 @@ class Simulador {
       tres('hombro' + l, relq('pecho', 'brazo' + l).multiply(r0inv), ROM.hombro, sx);
       const flex = (p, h) => 2 * Math.acos(Math.min(1, Math.abs(relq(p, h).w)));
       a['codo' + l] = clampG(flex('brazo' + l, 'antebrazo' + l), ROM.codo);
-      a['giro' + l] = 0; a['muneca' + l] = .15;
+      const qm = relq('antebrazo' + l, 'mano' + l); eul.setFromQuaternion(qm, 'XZY');   // forearm twist, wrist bend and side bend
+      a['giro' + l] = clampG(sx * eul.x, ROM.antebrazo); a['muneca' + l] = clampG(-sx * eul.z, ROM.muneca); a['desvio' + l] = clampG(sx * eul.y, ROM.desvio);
       tres('cadera' + l, relq('pelvis', 'muslo' + l), ROM.cadera, sx);
       a['rodilla' + l] = clampG(flex('muslo' + l, 'pierna' + l), ROM.rodilla);
       tres('tobillo' + l, relq('pierna' + l, 'pie' + l), { x: ROM.tobillo.x, z: ROM.tobillo.z }, -sx);
     }
+    // Solved positions (posturas.js) know every joint exactly: hands, wrists, hip rotation, feet
+    if (est && est.ang && est.ang.length) for (const n in a) { let w = 0, v = 0; for (const x of est.ang) { const m = /([id])$/.exec(n.replace(/_[xyz]$/, '')); if (x.sin && x.sin.has((/hombro|codo|giro|muneca|desvio/.test(n) ? 'm' : 'p') + (m ? m[1] : ''))) continue; w += x.w; v += x.w * x.a[n]; } if (w > 1) { v /= w; w = 1; } a[n] = a[n] * (1 - w) + v; }
     return { a, Q, X };
   }
 
@@ -199,18 +205,22 @@ class Simulador {
     this.resto = Math.min(this.resto + dt, .05);
     const h = .005, n = Math.floor(this.resto / h + 1e-6);
     this.resto -= n * h;
-    refs.forEach((r, i) => { const f = this.F[i], c = this.d.ctrl; for (const k in f.act) c[f.act[k]] = r.a[k]; });
+    if (!this.desliza) refs.forEach((r, i) => this.replegar(r, i, n * h));
+    refs.forEach((r, i) => { const f = this.F[i], c = this.d.ctrl; const q = this.d.qpos, ced = this.cede;
+      for (const k in f.act) { let v = r.a[k]; if (ced && this.llega && !this.desliza) { const m = /^(hombro|codo|giro|muneca|desvio|cadera|rodilla|tobillo)([id])/.exec(k), pp = m && (/cad|rod|tob/.test(m[1]) ? 'pie' : 'mano') + m[2]; if (m && (pp[0] === 'm' ? this.conEnlace?.[i][pp] > .9 : this.dispar > .15) && !(this.traba[i][pp]?.libre)) v += (q[f.q[k]] - v) * ced; } c[f.act[k]] = v; } });
     if (n) {
       this.agarrar(refs, n * h, ayuda);
       this.soltar(refs, n * h);
       // A leg folded under the body: lift the hips to pull it out, as anyone would
       refs.forEach((r, i) => {
-        const mal = ['piei', 'pied'].some(p => this.traba[i][p].libre > .3 && r.X[p].distanceTo(this.posicion(i, p)) > .3);
+        const mal = !this.desliza && ['piei', 'pied'].some(p => this.traba[i][p].libre > .3 && r.X[p].distanceTo(this.posicion(i, p)) > .3);
         this.alza[i] += ((mal ? .24 : 0) - this.alza[i]) * Math.min(1, n * h * 6);
         r.X.pelvis.y += this.alza[i]; r.X.pecho.y += this.alza[i] * .7;
       });
     }
-    for (let s = 0; s < n; s++) { this.empujar(refs, ayuda); MJ.mj_step(this.m, this.d); }
+    if (n) this.asentar(refs, n * h, ayuda);
+    if (!this.fijo) { const z = this.llega && !this.desliza && this.tLlega > .3 ? this.dispar : 0; this.suave = 1 - .72 * z; this.fuerzaEnl = 1 + 2 * z; }
+    for (let s = 0; s < n; s++) { this.empujar(refs, ayuda); this.enlazar(ayuda); MJ.mj_step(this.m, this.d); }
     // Safety net: if the simulation ever blew up, start again from the intended pose
     const q = this.d.qpos, v = this.d.qvel; let mal = false;
     for (const f of this.F) if (!(Math.abs(q[f.raiz]) < 6 && Math.abs(q[f.raiz + 1]) < 4 && Math.abs(q[f.raiz + 2]) < 6)) mal = true;
@@ -225,49 +235,101 @@ class Simulador {
     if (Simulador.sinAgarres) return;
     const { m, d } = this, { xpos, xquat, eq_active: act } = d;
     AGARRES.forEach(([i, l], e) => {
-      const g = this.mano[e], b = this.F[i].cuerpo['mano' + l], X = refs[i].X['mano' + l], aca = this.posicion(i, 'mano' + l), err = X.distanceTo(aca);
-      const local = (c, p) => { const q = new THREE.Quaternion(xquat[c * 4 + 1], xquat[c * 4 + 2], xquat[c * 4 + 3], xquat[c * 4]); return p.clone().sub(V3(xpos[c * 3], xpos[c * 3 + 1], xpos[c * 3 + 2])).applyQuaternion(q.invert()); };
+      const g = this.mano[e], b = this.F[i].cuerpo['mano' + l], aca = this.posicion(i, 'mano' + l);
+      const sigue = g.activo && (this.enl || []).some(x => x.i === i && x.e.txt === g.x.txt && x.w > .5);
       if (g.activo) {
         const o = g.cuerpo, q = new THREE.Quaternion(xquat[o * 4 + 1], xquat[o * 4 + 2], xquat[o * 4 + 3], xquat[o * 4]);
         const alla = g.p2.clone().applyQuaternion(q).add(V3(xpos[o * 3], xpos[o * 3 + 1], xpos[o * 3 + 2])), qb = new THREE.Quaternion(xquat[b * 4 + 1], xquat[b * 4 + 2], xquat[b * 4 + 3], xquat[b * 4]);
         const palma = g.p1.clone().applyQuaternion(qb).add(aca), estira = palma.distanceTo(alla);
-        g.mal = err > .17 || estira > .05 || ayuda[i] < .5 ? g.mal + dt : 0;
+        g.mal = !sigue || estira > .05 || ayuda[i] < .5 ? g.mal + dt : 0;
         if (g.mal > .08 || this.traba[i]['mano' + l]?.libre) { g.activo = false; g.t = -.35; act[e] = 0; this.agarrados--; }
         return;
       }
-      if (err > .1 || ayuda[i] < .9 || this.traba[i]['mano' + l]?.libre) { g.t = Math.min(g.t + dt, 0); return; }
-      // nearest part of the opponent under the palm
-      let mejor = .02, geo = -1;
-      for (const o of this.geoms[1 - i].todo) { if (this.geomMano.has(o)) continue; const D = MJ.mj_geomDistance(m, d, this.geoms[i]['mano' + l][0], o, .03, null); if (D < mejor) { mejor = D; geo = o; } }
-      g.t = geo < 0 ? Math.min(g.t + dt, 0) : g.t + dt;
+      // the hand closes on the exact place that the position asks for
+      const x = (this.enl || []).find(x => x.i === i && x.e.A.parte === 'mano' + l && x.b && x.w > .9 && x.e.grip !== 'palma');
+      if (!x || ayuda[i] < .9 || this.traba[i]['mano' + l]?.libre) { g.t = Math.min(g.t + dt, 0); return; }
+      const { pa, pb } = this.extremos(x);
+      g.t = pa.distanceTo(pb) < .035 ? g.t + dt : Math.min(g.t, 0);
       if (g.t < .12) return;
-      const o = m.geom_bodyid[geo], sx = l === 'i' ? 1 : -1, qb = new THREE.Quaternion(xquat[b * 4 + 1], xquat[b * 4 + 2], xquat[b * 4 + 3], xquat[b * 4]);
-      const palma = V3(sx * .07, 0, 0).applyQuaternion(qb).add(aca);
-      g.p1 = local(b, palma); g.p2 = local(o, palma); g.cuerpo = o; g.activo = true; g.mal = 0;
+      const B = this.marcoSim(x.cb); g.p1 = x.a.p.clone(); g.p2 = pb.clone().sub(B.p).applyQuaternion(B.q.invert()); g.cuerpo = x.cb; g.activo = true; g.mal = 0; g.x = x.e;
       const N = m.eq_data.length / AGARRES.length;
-      m.eq_obj2id[e] = o; m.eq_data.set([g.p1.x, g.p1.y, g.p1.z, g.p2.x, g.p2.y, g.p2.z], e * N); act[e] = 1; this.agarrados++;
+      m.eq_obj2id[e] = x.cb; m.eq_data.set([g.p1.x, g.p1.y, g.p1.z, g.p2.x, g.p2.y, g.p2.z], e * N); act[e] = 1; this.agarrados++;
     });
   }
 
+  // How far a hand or foot is from where it has to be
+  falta(i, p, r) { const x = (this.enl || []).find(x => x.i === i && x.a.cuerpo === p && x.w > .9); if (!x) return r.X[p].distanceTo(this.posicion(i, p)); const { pa, pb } = this.extremos(x); return pa.distanceTo(pb); }
+
   // Real grapplers free a trapped leg by wiggling around the other body; the simulated ones cannot plan that.
   // If a limb stays far from where it should be, it slips past the other limbs (never past the mat) until it is clear, and then it collides again.
+  // While moving there is a lot of patience: contact rules. On arrival (this.llega) the position has to be exact, so whatever is on the wrong side is freed at once.
   soltar(refs, dt) {
-    const ct = this.m.geom_contype, ca = this.m.geom_conaffinity;
+    const L = this.llega, err = (i, p) => refs[i].X[p].distanceTo(this.posicion(i, p));
+    const separados = (G, otros) => G.every(g => otros.every(o => MJ.mj_geomDistance(this.m, this.d, g, o, .02, null) > -.012));
+    const cambia = (G, i, libre) => this.masc(i, G, libre);
+    if (this.desliza) return;
     refs.forEach((r, i) => {
-      const X = i ? 12 : 10;      // everything except the mat
       for (const p of ['manoi', 'manod', 'piei', 'pied']) {
-        const t = this.traba[i], e = t[p] || (t[p] = { t: 0, libre: 0 }), err = r.X[p].distanceTo(this.posicion(i, p)), G = this.geoms[i][p];
+        const t = this.traba[i], e = t[p] || (t[p] = { t: 0, libre: 0 }), medio = (p[0] === 'p' ? 'pierna' : 'antebrazo') + p.slice(-1), G = this.geoms[i][p];
+        const mal = L ? Math.max(err(i, p), err(i, medio)) : this.falta(i, p, r), tope = L ? .12 + .2 * this.dispar : p[0] === 'p' ? .2 : .28;
         if (!e.libre) {
-          e.t = err > (p[0] === 'p' ? .2 : .28) ? e.t + dt : 0;
-          if (e.t > .45) { e.libre = 1e-6; e.t = 0; for (const g of G) { ct[g] &= ~X; ca[g] &= ~X; } }
+          e.t = mal > tope ? e.t + dt : Math.min(e.t, 0);
+          if (e.t > (L ? .15 : .45)) { e.libre = 1e-6; e.t = 0; cambia(G, i, true); if (mal > .25) e.recoge = p[0] === 'p' ? .32 : .22; }
         } else {
           e.libre += dt; this.libre += dt;
           const otros = this.geoms[1 - i].todo.concat(p[0] === 'p' ? this.geoms[i][p === 'piei' ? 'pied' : 'piei'].slice(0, 2) : []);
-          const limpio = () => G.every(g => otros.every(o => MJ.mj_geomDistance(this.m, this.d, g, o, .02, null) > -.012));
-          if (e.libre > 3 || (e.libre > .15 && (err < .12 || e.libre > 1.2) && limpio())) { e.libre = 0; e.t = -.8; for (const g of G) { ct[g] |= X; ca[g] |= X; } }
+          if (e.libre > 3 || (e.libre > .15 && (mal < (L ? .07 : .12) || e.libre > 1.2) && separados(G, otros))) { e.libre = 0; e.t = L ? -.3 : -.8; if (!this.paso2) cambia(G, i, false); }
         }
       }
     });
+    // The trunks themselves ended on the wrong side (for example a hip under the wrong thigh): both bodies slide to the place together
+    const tronco = Math.max(...[0, 1].flatMap(i => [err(i, 'pelvis'), err(i, 'pecho')])), T = this.geoms[0].todo;
+    if (!this.paso2) { this.tTronco = L && tronco > .12 + .2 * this.dispar ? (this.tTronco || 0) + dt : 0; if (this.tTronco > .35) { this.paso2 = 1e-6; cambia(T, 0, true); } }
+    else {
+      this.paso2 += dt; this.libre += dt;
+      if (this.paso2 > 2.5 || (this.paso2 > .15 && (tronco < .06 || !L) && separados(T, this.geoms[1].todo))) {
+        this.paso2 = 0; this.tTronco = -.3; cambia(T, 0, false);
+        for (const p of ['manoi', 'manod', 'piei', 'pied']) if (this.traba[0][p].libre) cambia(this.geoms[0][p], 0, true);
+      }
+    }
+  }
+
+  // Last resort on arrival: if after half a second somebody is still tangled, both bodies glide into the exact position and contacts come back.
+  asentar(refs, dt, ayuda) {
+    const T = this.geoms[0].todo, partes = ['pelvis', 'pecho', 'manoi', 'manod', 'piei', 'pied', 'piernai', 'piernad', 'antebrazoi', 'antebrazod'];
+    if (!this.llega || Math.min(...ayuda) < .9) { this.tLlega = 0; if (this.desliza) { this.desliza = 0; this.masc(0, T, false); } return; }
+    this.tLlega = (this.tLlega || 0) + dt;
+    if (!this.desliza) {
+      if (this.tLlega < .5) return;
+      const peor = Math.max(...refs.flatMap((r, i) => partes.map(p => r.X[p].distanceTo(this.posicion(i, p)))));
+      if (peor < .13 + .22 * this.dispar) return;
+      this.desliza = 1e-6; this.masc(0, T, true); this.deslices = (this.deslices || 0) + 1;
+    }
+    this.desliza += dt;
+    const q = this.d.qpos, v = this.d.qvel, fin = this.desliza > .55, k = 1 - Math.exp(-dt * (fin ? 60 : 9));
+    refs.forEach((r, i) => {
+      const f = this.F[i], j = f.raiz, p = r.X.pelvis, qa = new THREE.Quaternion(q[j + 4], q[j + 5], q[j + 6], q[j + 3]).slerp(r.Q.pelvis, k);
+      q[j] += (p.x - q[j]) * k; q[j + 1] += (p.y - q[j + 1]) * k; q[j + 2] += (p.z - q[j + 2]) * k;
+      q[j + 3] = qa.w; q[j + 4] = qa.x; q[j + 5] = qa.y; q[j + 6] = qa.z;
+      for (const n in f.q) q[f.q[n]] += (r.a[n] - q[f.q[n]]) * k;
+    });
+    for (let i = 0; i < v.length; i++) v[i] *= .6;
+    MJ.mj_forward(this.m, this.d);
+    if (this.desliza > .7) { this.desliza = 0; this.tLlega = -.5; this.paso2 = 0; this.tTronco = 0; this.traba.forEach((t, i) => { for (const p in t) t[p] = { t: -.5, libre: 0 }; this.masc(i, this.geoms[i].todo, false); }); }
+  }
+  masc(i, G, libre) { const X = i ? 12 : 10, ct = this.m.geom_contype, ca = this.m.geom_conaffinity; for (const g of G) { if (libre) { ct[g] &= ~X; ca[g] &= ~X; } else { ct[g] |= X; ca[g] |= X; } } }
+
+  // A limb that has to go around something is first pulled in (knee to the chest, hand to the shoulder) and then placed, instead of being dragged through the mat.
+  replegar(r, i, dt) {
+    const boca = V3(0, 0, 1).applyQuaternion(r.Q.pelvis).y < -.2;
+    r.plie = {};
+    for (const p of ['manoi', 'manod', 'piei', 'pied']) {
+      const e = this.traba[i][p], l = p.slice(-1), sx = l === 'i' ? 1 : -1;
+      if (!e || !(e.recoge > 0)) continue;
+      e.recoge -= dt; r.plie[p] = true;
+      if (p[0] === 'p') { r.a['cadera' + l + '_x'] = -115 * DEG; r.a['cadera' + l + '_z'] = sx * (boca ? 42 : 18) * DEG; r.a['cadera' + l + '_y'] = 0; r.a['rodilla' + l] = 135 * DEG; }
+      else r.a['codo' + l] = 140 * DEG;
+    }
   }
 
   // Balance and intent: limited forces that carry the pelvis, chest, hands and feet toward where the technique wants them.
@@ -296,17 +358,63 @@ class Simulador {
         const m = Math.hypot(a, bb, cc), g = (m > max ? max / m : 1) * k0;
         fx[v + 3] += a * g; fx[v + 4] += bb * g; fx[v + 5] += cc * g;
       };
-      tirar('pelvis', 28 * P, 5 * P, 14 * P); girar('pelvis', 5 * P, .6 * P, 3 * P);
-      tirar('pecho', 14 * P, 2.5 * P, 8 * P); girar('pecho', 2.5 * P, .3 * P, 2 * P);
-      for (const l of ['i', 'd']) { tirar('mano' + l, 900, 60, 140); tirar('pie' + l, 900, 60, 180); tirar('pierna' + l, 400, 40, 120); }
+      const cl = (this.conEnlace || [{}, {}])[i], S = this.suave || 1;
+      tirar('pelvis', 28 * P * S, 5 * P * S, 14 * P * S); girar('pelvis', 5 * P * S, .6 * P * S, 3 * P * S);
+      tirar('pecho', 14 * P * S, 2.5 * P * S, 8 * P * S); girar('pecho', 2.5 * P * S, .3 * P * S, 2 * P * S);
+      for (const l of ['i', 'd']) { const pl = r.plie || {}, lib = q => this.traba[i][q + l]?.libre > 0, m = pl['mano' + l] ? 0 : lib('mano') ? 1 : 1 - (cl['mano' + l] || 0), p = pl['pie' + l] ? 0 : lib('pie') ? 1 : 1 - (cl['pie' + l] || 0); if (m > .02) tirar('mano' + l, 900 * m, 60 * m, 140 * m); if (p > .02) tirar('pie' + l, 900 * p, 60 * p, 180 * p); if (!pl['pie' + l]) tirar('pierna' + l, 400 * S, 40 * S, 120 * S); }
     });
   }
+
+  // Which contacts the fighters are looking for now: [{ i, e (see enlaces.js), w: 0..1 }]
+  ponerEnlaces(lista) {
+    this.enl = lista.map(({ i, e, w }) => {
+      const a = puntoLocal(this.luch[i], e.A), b = e.suelo ? null : puntoLocal(this.luch[e.B.rival ? 1 - i : i], e.B);
+      return { i, e, w, a, b, ca: this.F[i].cuerpo[a.cuerpo], cb: b && this.F[e.B.rival ? 1 - i : i].cuerpo[b.cuerpo] };
+    });
+    this.conEnlace = [0, 1].map(i => { const o = {}; for (const x of this.enl) if (x.i === i) { const m = /^(mano|pie)([id])$/.exec(x.a.cuerpo); if (m) o[x.a.cuerpo] = Math.max(o[x.a.cuerpo] || 0, x.w); } return o; });
+  }
+  marcoSim(c) { const { xpos, xquat } = this.d; return { p: V3(xpos[c * 3], xpos[c * 3 + 1], xpos[c * 3 + 2]), q: new THREE.Quaternion(xquat[c * 4 + 1], xquat[c * 4 + 2], xquat[c * 4 + 3], xquat[c * 4]) }; }
+  // World points of a link right now
+  extremos(x) {
+    const A = this.marcoSim(x.ca), ca = x.a.c.clone().applyQuaternion(A.q).add(A.p);
+    if (!x.b) { const a = extremo(x.a, A, V3(ca.x, 0, ca.z)); return { A, pa: a.p, pb: V3(a.p.x, 0, a.p.z), na: a.n, nb: V3(0, 1, 0) }; }
+    const B = this.marcoSim(x.cb), a = extremo(x.a, A, x.b.c.clone().applyQuaternion(B.q).add(B.p)), b = extremo(x.b, B, x.a.n ? a.p : ca);
+    return { A, B, pa: a.p, pb: b.p, na: a.n, nb: b.n };
+  }
+  // Muscles close every contact: equal and opposite forces between the two points, and the palm turns to face what it holds.
+  enlazar(ayuda) {
+    if (!this.enl) return;
+    const { xfrc_applied: fx, xipos, cvel, subtree_com: com } = this.d, root = this.m.body_rootid;
+    const vel = (c, p) => { const v = c * 6, r = root[c] * 3, x = p.x - com[r], y = p.y - com[r + 1], z = p.z - com[r + 2]; return V3(cvel[v + 3] + cvel[v + 1] * z - cvel[v + 2] * y, cvel[v + 4] + cvel[v + 2] * x - cvel[v] * z, cvel[v + 5] + cvel[v] * y - cvel[v + 1] * x); };
+    const poner = (c, p, F) => { const v = c * 6, j = c * 3, t = p.clone().sub(V3(xipos[j], xipos[j + 1], xipos[j + 2])).cross(F); fx[v] += F.x; fx[v + 1] += F.y; fx[v + 2] += F.z; fx[v + 3] += t.x; fx[v + 4] += t.y; fx[v + 5] += t.z; };
+    const torcer = (c, desde, hacia, k, mx) => { const e = desde.clone().cross(hacia), s = e.length(), ang = Math.atan2(s, desde.dot(hacia)); if (s < 1e-4) return; e.multiplyScalar(Math.min(mx, k * ang) / s); const v = c * 6; fx[v + 3] += e.x - .06 * cvel[v]; fx[v + 4] += e.y - .06 * cvel[v + 1]; fx[v + 5] += e.z - .06 * cvel[v + 2]; };
+    const G = this.fuerzaEnl || 1;
+    for (const x of this.enl) {
+      const w = x.w * Math.min(ayuda[x.i], 1) * x.e.k; if (w < .02) continue;
+      const mm = /(mano|pie|antebrazo|pierna|muslo|codo|brazo)([id])$/.exec(x.a.cuerpo); if (mm && this.traba[x.i][(/pie|muslo/.test(mm[1]) ? 'pie' : 'mano') + mm[2]]?.libre > 0) continue;   // on its way: it goes to its place first
+      const { A, B, pa, pb, na, nb } = this.extremos(x), d = pb.clone().sub(pa), vr = vel(x.ca, pa); if (x.b) vr.sub(vel(x.cb, pb));
+      const F = d.multiplyScalar(1500 * G).addScaledVector(vr, -45 * Math.sqrt(G)), mx = 170 * G, l = F.length(); F.multiplyScalar(w * (l > mx ? mx / l : 1));
+      poner(x.ca, pa, F); if (x.b) poner(x.cb, pb, F.negate());
+      if (x.e.giro) {
+        const k = 5 * w;
+        torcer(x.ca, na, nb.clone().negate(), k, 6 * w);
+        if (x.b) {   // fingers wrap around the limb (or go along it)
+          const eje = x.b.eje.clone().applyQuaternion(B.q), dedos = x.a.eje.clone().applyQuaternion(A.q);
+          let meta = x.e.largo ? eje.clone().multiplyScalar(dedos.dot(eje) < 0 ? -1 : 1) : dedos.clone().addScaledVector(eje, -dedos.dot(eje));
+          if (meta.lengthSq() > .02) torcer(x.ca, dedos, meta.normalize(), k * .6, 4 * w);
+        }
+      }
+    }
+  }
+  // Distance of every contact, in cm: what is still missing to be exactly in the position
+  errores() { return (this.enl || []).map(x => { const { pa, pb, na, nb } = this.extremos(x); return { i: x.i, txt: x.e.txt, d: 100 * pa.distanceTo(pb), giro: x.e.giro ? Math.acos(Math.max(-1, Math.min(1, -na.dot(nb)))) / DEG : 0 }; }); }
 
   // Copies the simulated bodies to the bones of the 3D model.
   dibujar() {
     const { xpos, xquat } = this.d;
     this.luch.forEach((L, i) => {
       const f = this.F[i], B = L.B;
+      for (const l of ['i', 'd']) { const x = (this.enl || []).find(x => x.i === i && x.e.A.parte === 'mano' + l && x.w > .8); let g = null; if (x) { const { pa, pb } = this.extremos(x); if (pa.distanceTo(pb) < .08) g = x.e.grip; } L.cerrarDedos(l, g, this.dedosYa ? 1 : .2); }
       const quat = p => { const q = f.cuerpo[p] * 4; return new THREE.Quaternion(xquat[q + 1], xquat[q + 2], xquat[q + 3], xquat[q]); };
       const poner = (h, q) => { const w = h.parent.getWorldQuaternion(new THREE.Quaternion()); h.quaternion.copy(w.invert().multiply(q)); h.updateMatrixWorld(true); };
       const j = f.cuerpo.pelvis * 3;

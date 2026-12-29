@@ -305,7 +305,7 @@ const TECNICAS = [
     'Arm under the neck and through the armpit, gable to the biceps and roll.',
     'High percentage in modern no-gi (22.7% in 2024).',
     'Keep your elbows close and don\'t let the arm go through your armpit.'),
-  T('darce', 'D\'Arce choke', 'frente', 'top', 'SUB', null, 0, 0.22, 'Submission', { f: .2 }, null, 'sub_anaconda', 'GC24',
+  T('darce', 'D\'Arce choke', 'frente', 'top', 'SUB', null, 0, 0.22, 'Submission', { f: .2 }, null, 'sub_darce', 'GC24',
     'Arm in front of the armpit and behind the neck, biceps grip and squeeze.',
     '22.5% in No-Gi 2024. Also works from half guard top.',
     'Hide the near arm and keep your shoulder off the attacker\'s chest.'),
