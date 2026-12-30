@@ -51,13 +51,6 @@ Object.assign(POSES, {
       md: { f: 'o:pelvis', p: [-.16, -.1, .13] }, mi: { f: 'suelo', p: [.2, .05, .35], polo: [.6, -.3, -.7] },
     },
   }),
-  sub_cruzada_gc: derivar('gc', {
-    B: {
-      col: [30, 0, 0],
-      mi: { f: 'o:cabeza', p: [.08, -.14, .02], polo: [1, 0, -.2] }, md: { f: 'o:cabeza', p: [-.08, -.14, .02], polo: [-1, 0, -.2] },
-    },
-    T: { raiz: { p: [0, .45, .35], r: [35, 180, 0] }, col: [20, 0, 0], cue: [10, 0, 0] },
-  }),
 
   // ---- Media guardia y cien kilos (ataca T) ----
   sub_kata_media: derivar('media', {
@@ -82,13 +75,6 @@ Object.assign(POSES, {
     T: { raiz: { p: [0, .38, -.1], r: [48, 180, 0] }, col: [38, 0, 0], cue: [-20, 0, 0], mi: { f: 'o:pecho', p: [.3, .26, 0] }, md: { f: 'o:pecho', p: [.25, .12, .06] } },
     B: { mi: { f: 'pecho', p: [.32, .25, -.06], polo: [1, -.2, 0] } },
   }),
-  sub_cruzada_mont: derivar('montada', {
-    T: {
-      col: [38, 0, 0], cue: [15, 0, 0],
-      mi: { f: 'o:cabeza', p: [.07, -.14, .05], polo: [1, 0, 0] }, md: { f: 'o:cabeza', p: [-.07, -.14, .05], polo: [-1, 0, 0] },
-    },
-    B: { mi: { f: 'o:pecho', p: [-.1, .05, .1] }, md: { f: 'o:pecho', p: [.1, .05, .1] } },
-  }),
   sub_armbar_suelo: {
     B: {
       ...POSES.montada.B,
@@ -109,22 +95,8 @@ Object.assign(POSES, {
     },
     B: { cue: [-10, 0, 0], mi: { f: 'pecho', p: [.02, .3, .15] }, md: { f: 'pecho', p: [-.04, .28, .15] } },
   }),
-  sub_arco: derivar('espalda', {
-    T: {
-      raiz: { p: [0, .12, -.3], r: [-55, 0, -20] },
-      md: { f: 'o:cabeza', p: [.05, -.15, .06], polo: [0, -.3, 1] }, mi: { f: 'o:pelvis', p: [.12, -.2, .15] },
-    },
-    B: { raiz: { p: [0, .14, -.02], r: [-55, 0, 18] }, mi: { f: 'pecho', p: [.02, .3, .15] } },
-  }),
 
   // ---- Tortuga (ataca T) ----
-  sub_reloj: derivar('tortuga', {
-    T: {
-      raiz: { p: [.38, .34, .05], r: [78, -90, 0] }, col: [10, 0, 0],
-      pi: { f: 'suelo', p: [.25, .07, -.8], polo: [0, 0, 1] }, pd: { f: 'suelo', p: [-.25, .07, -.78], polo: [0, 0, 1] },
-      md: { f: 'o:cabeza', p: [0, -.1, .1] }, mi: { f: 'o:pecho', p: [.05, 0, -.15] },
-    },
-  }),
 
   // ---- Control frontal (ataca T) ----
   sub_guillotina: {

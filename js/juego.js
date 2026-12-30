@@ -57,7 +57,7 @@ const relleno = new THREE.DirectionalLight('#9fb8ff', .35); relleno.position.set
   const n = 8, t = 1024 / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const borde = i === 0 || j === 0 || i === n - 1 || j === n - 1;
-    g.fillStyle = borde ? '#b8322a' : ((i + j) % 2 ? '#2f6f4f' : '#2c6a4b');
+    g.fillStyle = borde ? '#b8322a' : ((i + j) % 2 ? '#5d6684' : '#59617e');
     g.fillRect(i * t, j * t, t, t);
     g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeRect(i * t + 1.5, j * t + 1.5, t - 3, t - 3);
   }
@@ -208,7 +208,14 @@ function trayecto(desde, destino, c = NORMAL, quien = 0) {
 }
 // The movements of a technique, one after another, the same for the match, the video and the tests: { dest(from), dur, arco, camino, tec, ruta, exacto }
 const claveRuta = (t, i, exito, pos) => t.id + '|' + pos + '|' + (exito ? 1 : 0) + (i && POSICIONES[pos].neutral ? '|1' : '');   // standing, the two fighters do not stand the same way
+// Movements with no direct way: they go through a position in the middle
+function porEtapas(t, i, exito, st) {
+  if (exito && t.id === 'guil_media') { const de = id => TECNICAS.find(x => x.id === id); return [...pasosDe(de('reponer_media'), i, true, st), ...pasosDe(de('guil_gc'), i, true, { ...st, pos: 'gc' })].map((p, k, l) => ({ ...p, tec: t, exacto: k === l.length - 1 })); }
+  if (!exito && ['guillotina', 'brazo_guil'].includes(t.id)) { const r = resultado(t, i, false, st); return [...pasosDe(t, i, true, st).map(p => ({ ...p, exacto: false })), { dest: () => estPose(r.pos, r.top), dur: 1.4, arco: .1, camino: null, exacto: true }]; }   // almost there, and it gets away
+  return null;
+}
 function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)]) {
+  const et = porEtapas(t, i, exito, st); if (et) return et;
   const pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ dest, dur, arco, camino, ...o }), aca = () => estPose(st.pos, st.top), dest = () => poseFinal(t, i, st.top) || aca();
   for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);   // for example the level change of a takedown
   if (exito) a(dest, t.claves.length ? 1.1 : 1.5, .14, t.camino, { tec: t, exacto: true });
@@ -223,7 +230,9 @@ function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)])
 }
 function planDe(p, desde, quien) { const pl = trayecto(desde, p.dest(desde), p.camino || { ...NORMAL, arco: p.arco }, quien); return { destino: pl.destino, en: conRuta(pl.en, p.ruta, quien) }; }
 // All the steps go in the queue at once, so that nothing happens between one and the next, exactly as when the route was tested
-async function hacer(pasos, quien) { await arrancar(); let fin; for (const p of pasos) { const desde = tweens.length ? tweens[tweens.length - 1].destino : actual; fin = animar(p.dest(desde), p.dur, p.arco, p.camino, quien, p.tec, p.ruta, !!p.exacto); } await fin; }
+// After holding, defending or setting up, the bodies first go back to the position: every route starts there
+async function volver() { if (!exacto(actual) && !tweens.length) await animar(estPose(estado.pos, estado.top), .45, 0); }
+async function hacer(pasos, quien) { await volver(); await arrancar(); let fin; for (const p of pasos) { const desde = tweens.length ? tweens[tweens.length - 1].destino : actual; fin = animar(p.dest(desde), p.dur, p.arco, p.camino, quien, p.tec, p.ruta, !!p.exacto); } await fin; }
 function animar(destino, dur = 1.2, arco = .12, camino = null, quien = 0, tec = null, ruta = null, llega = null) {
   if (AUTO) { actual = alinear(destino, actual).map(copiarEst); return Promise.resolve(); }
   const plan = trayecto(tweens.length ? tweens[tweens.length - 1].destino : actual, destino, camino || { ...NORMAL, arco }, quien);
@@ -362,7 +371,7 @@ if (RESOLVIENDO) { window.LAB = { luch, sim, estPose, camara, renderer, escena, 
 
 // Who plays the "top" role in the final pose of a submission
 const topDe = (t, i, top) => top != null ? top : t.ataca === 'B' ? 1 - i : i;
-const poseFinal = (t, i, top) => t.a === 'SUB' ? (t.anim ? estPose(t.anim, topDe(t, i, top)) : null) : estPose(t.a, resultado(t, i, true, { pos: t.desde[0], top }).top);
+const poseFinal = (t, i, top) => t.a === 'SUB' ? (t.anim ? estPose(t.anim, topDe(t, i, top)) : FINAL[t.id] ? hacerGesto(FINAL[t.id], estPose(t.desde[0], top), i, luch) : null) : estPose(t.a, resultado(t, i, true, { pos: t.desde[0], top }).top);
 // ---------- Batch test ----------
 if (params.has('cadena')) {
   const plantar = est => { const e = est.map(copiarEst), J = resolverContactos(e, luch); luch.forEach((L, i) => L.aplicar(e[i], J[i])); return referencias(e); };
@@ -373,6 +382,11 @@ if (params.has('cadena')) {
     const suma = [], peores = [], probadas = []; let trabados = 0, cortes = 0, sim2 = null; Simulador.vigilar = true; let cruceMax = 0;
     for (let n = 0; n < +params.get('cadena'); n++) {
       const rol = POSICIONES[st.pos].neutral ? 'n' : st.top === i ? 'top' : 'bot', ops = TECNICAS.filter(t => !t.clase && t.desde.includes(st.pos) && t.rol === rol);
+      if (params.has('conGestos') && azar() < .4) {   // also holding, defending and setting up, and the way back to the position
+        const gs = TECNICAS.filter(t => t.clase && t.desde.includes(st.pos) && t.rol === rol), g = gs[Math.floor(azar() * gs.length)];
+        sim.construir(luch); asentada(e); e = correr(trayecto(e, gesto(g, i, e), { ...NORMAL, arco: 0 }, i), 1.1, .45, null, i); e = correr(trayecto(e, estPose(st.pos, st.top), { ...NORMAL, arco: 0 }, i), .45, .3, null, i);
+        if (sim.lejos(plantar(e)) > 1) peores.push(`gesto ${n} ${g.id} no vuelve ${sim.lejos(plantar(e)).toFixed(2)}`); i = 1 - i; continue;
+      }
       const t = ops[Math.floor(azar() * ops.length)], exito = azar() < .6;
       let r = resultado(t, i, exito, st);
       { sim.construir(luch); asentada(e); }
@@ -553,15 +567,16 @@ function pintarFicha() {
   $('tecTit').innerHTML = `${iconoTipo(t.tipo)}<span>${nomT(t)}</span>`;
   $('vSel').innerHTML = t.clase ? '' : [[true, 'var(--bien)', tr('If it works', 'Si sale')], [false, 'var(--mal)', tr('If it fails', 'Si falla')]].map(([k, c, n]) => `<button data-k="${k ? 1 : ''}" class="${k === ficha.exito ? 'on' : ''}" style="--c:${c}">${n}</button>`).join('');
   $('vSel').querySelectorAll('button').forEach(b => b.onclick = () => { ficha.exito = !!b.dataset.k; pintarFicha(); ponerVideo(); });
-  const cs = si ? contactosDe(si).filter(c => c.i === i) : [], f = factores(t, i, st), r = !sub && si ? resultado(t, i, true, st) : null;
+  const cs = si ? contactosDe(si).filter(c => c.i === i) : t.clase && video ? (fotos.preparar(), contactos(gesto(t, i, estPose(st.pos, st.top), fotos.l), i).map((c, k) => ({ ...c, k })).filter(c => c.i === i)) : [], f = factores(t, i, st), r = !sub && si ? resultado(t, i, true, st) : null;
   const abiertas = [...$('tecTexto').querySelectorAll('.lee')].map(d => d.open);
-  $('tecTexto').innerHTML = `<p style="margin:10px 0">${descT(t)}</p>` +
+  $('tecTexto').innerHTML = `<ol id="vPasos">${pasosTexto(descT(t)).map((x, k) => `<li><button data-k="${k}"><b>${k + 1}</b><span>${x}</span></button></li>`).join('')}</ol>` +
     (t.clase ? '' : `<p style="margin:0 0 10px"><b>${tr('If it works', 'Si sale')}:</b> ${sub ? tr('you win the match', 'ganás la pelea') : dondeQueda(r, i)}${t.pts ? ` (+${t.pts} ${tr('points', 'puntos')})` : ''}. <b>${tr('If it fails', 'Si falla')}:</b> ${t.fallo ? dondeQueda(resultado(t, i, false, st), i) : tr('the position does not change', 'la posición no cambia')}.</p>`) +
     (verPct && jugable ? `<p style="margin:0 0 10px"><b>${tr('Chance now', 'Probabilidad ahora')}:</b> ${pct(P(t, i))}</p>` : '') +
     lee(tr('Why it can work, or not', 'Por qué puede salir o no'), `<p>${tipT(t)}</p>${jugable ? factoresHTML(f) || (t.clase ? '' : `<p>${tr('Right now nothing helps or hurts it much.', 'En este momento nada la ayuda ni la perjudica mucho.')}</p>`) : ''}${t.clase ? '' : `<p><b>${tr('How they stop it', 'Cómo te la frenan')}:</b> ${defT(t)}</p><p class="peq">${tr('Source of the success rate', 'Fuente de la probabilidad')}: ${t.src === 'EST' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`}`) +
     lee(tr('Grips at the end', 'Agarres al final'), cs.map(c => `<div class="ag"><span class="num" style="--c:${personajes[i].color}">${c.k + 1}</span>${tr(...c.txt)}</div>`).join('')) +
     lee(`${tr('The position now', 'La posición ahora')}: ${nomP(st.pos)}`, guiaHTML(st.pos, rol)) +
     (r && r.pos !== st.pos ? lee(`${tr('Where you go', 'A dónde vas')}: ${nomP(r.pos)}`, guiaHTML(r.pos, rolEn(r.pos, r.top, i))) : '');
+  $('vPasos').querySelectorAll('button').forEach(b => b.onclick = () => { if (video && video.listo && video.cortes) { video.ir(video.cortes[+b.dataset.k] + .002); video.pasoAnt = +b.dataset.k; video.pausa = false; } });
   if (abiertas.length) $('tecTexto').querySelectorAll('.lee').forEach((d, k) => { d.open = !!abiertas[k]; });
   $('bHacer').style.display = jugable ? '' : 'none'; $('bHacer').textContent = tr('Do it', 'Hacer') + ': ' + nomT(t);
 }
@@ -573,13 +588,15 @@ function contactosDe(D) {
 // The same steps that the match uses (see jugar), for the second pair of fighters
 function ponerVideo() {
   if (!video) { document.querySelector('.vid').style.display = 'none'; return; }
-  const { t, i, st, exito } = ficha, ini = estPose(st.pos, st.top), pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ plan: e => trayecto(e, dest(e), camino || { ...NORMAL, arco }, i), dur, extra: 0, ...o });
-  if (t.clase) a(e => gesto(t, i, e, st), .8, 0, null, { extra: 1 });
+  const { t, i, st, exito } = ficha, ini = estPose(st.pos, st.top), pasos = [], g = t.clase && (fotos.preparar(), gesto(t, i, ini, fotos.l));
+  if (g) pasos.push({ plan: e => trayecto(e, g, { ...NORMAL, arco: 0 }, i), dur: 1.3, extra: 1.6 });
   else {
     for (const p of pasosDe(t, i, exito, st)) pasos.push({ plan: e => planDe(p, e, i), dur: p.dur, extra: p.exacto ? 1.2 : 0, tec: p.tec, exacto: p.exacto });
   }
   const fin = t.clase ? null : destinoEn(t, i, exito, st);
-  video.contactos = fin && POSTURAS[fin.clave] ? contactosDe(fin) : null;
+  video.contactos = g ? contactos(g, i) : fin && POSTURAS[fin.clave] ? contactosDe(fin) : null;
+  // the steps share the time in which the bodies move
+  const mueve = pasos.reduce((a, p) => a + p.dur, 0), total = .4 + pasos.reduce((a, p) => a + p.dur + p.extra, 0), np = exito ? pasosTexto(descT(t)).length : 1; video.cortes = Array.from({ length: np }, (_, k) => k ? (.4 + mueve * k / np) / total : 0);
   document.querySelector('.vid').classList.add('carga'); video.abrir($('vCanvas'), ini, pasos, i);
 }
 function pintarControles() {
@@ -588,6 +605,7 @@ function pintarControles() {
   if (!pintarControles.arrastra) $('vBarra').value = Math.round(video.avance * 1000);
   const { t, i, st, exito } = ficha, r = resultado(t, i, exito, st), fin = video.avance > .97, txt = fin && !t.clase ? (r.sub ? nomT(t) : nomP(r.pos)) : video.avance < .12 ? nomP(st.pos) : '';
   if ($('vPie').textContent !== txt) $('vPie').textContent = txt;
+  const pa = exito ? video.pasoEn(video.avance) : -1; document.querySelectorAll('#vPasos button').forEach((b, k) => b.classList.toggle('on', k === pa));
   const ic = video.pausa ? 'ver' : 'pausa'; if ($('vPausa').dataset.ic !== ic) { $('vPausa').dataset.ic = ic; $('vPausa').innerHTML = icono(ic); }
 }
 function abrirPosicion() {
@@ -738,22 +756,8 @@ function explicarDefensa(i, t, exito) {
   };
 }
 
-// Holding, defending and setting up are small real movements: weight down, hands to the neck, frames on the hips...
-function gesto(t, i, base = actual, st = estado) {
-  const est = base.map(copiarEst), e = est[i], J = luch.map((L, k) => L.marcos(est[k])), yo = J[i], el = J[1 - i], s = luch[i].s;
-  const en = (m, x, y, z) => V3(x * s, y * s, z * s).applyQuaternion(m.q).add(m.p);
-  const mano = (k, p) => { e.obj[k] = p; e.ang = e.ang.map(x => ({ ...x, sin: new Set([...(x.sin || []), k]) })); e.enl = e.enl.filter(x => x.e.A.parte !== 'mano' + k[1]); };
-  const c = t.clase, lib = !['tortuga', 'frente'].includes(st.pos) || st.top === i;
-  if (c === 'hold') { e.p.y -= .03; e.col[0] = Math.min(45, e.col[0] + 9); }
-  else if (c === 'esperar') { e.col[0] += 5; e.cue[0] += 8; }
-  else if (c === 'defSub') { e.cue[0] = Math.min(45, e.cue[0] + 14); mano('mi', en(yo.pecho, .05, .16, .17)); mano('md', en(yo.pecho, -.05, .13, .19)); }
-  else if (c === 'defPos' && lib) { mano('mi', en(el.pelvis, -.16, .06, .13)); mano('md', en(el.pelvis, .16, .06, .13)); }
-  else if (c === 'prepSub') { mano('md', en(el.cabeza, 0, -.05, -.11)); mano('mi', en(el.pecho, -.24, -.02, .1)); }
-  else if (c === 'prepPos' && lib) { mano('mi', en(el.pecho, -.2, -.02, .08)); mano('md', en(el.pelvis, .15, -.05, .12)); }
-  // hands only go where the arm can reach
-  for (const k of ['mi', 'md']) { const h = yo.pecho.p, d = e.obj[k].clone().sub(h), mx = .56 * s; if (d.length() > mx) e.obj[k] = h.clone().addScaledVector(d, mx / d.length()); }
-  return est;
-}
+// Holding, defending and setting up are small real movements, each one with its own grips (see gestos.js)
+function gesto(t, i, base, L = luch) { return hacerGesto(t.gesto, base, i, L); }
 
 async function jugar(i, t) {
   if (ocupado || estado.fin) return;
@@ -786,9 +790,9 @@ async function jugar(i, t) {
 
   const movido = sig.pos !== estado.pos || sig.top !== estado.top;
   if (t.clase) {
-    const g = gesto(t, i);
-    if (exito) { await animar(g, .8, 0); await esperar(250); }
-    else { await animar(actual.map((e, k) => mezclar(e, g[k], .5, 0)), .5, 0); await animar(estPose(estado.pos, estado.top), .5, 0); }
+    await volver(); const g = gesto(t, i, actual);
+    if (exito) { await animar(g, 1.1, 0); await esperar(450); }
+    else { await animar(actual.map((e, k) => mezclar(e, g[k], .5, 0)), .6, 0); await animar(estPose(estado.pos, estado.top), .5, 0); }
   } else {
     await hacer(pasosDe(t, i, exito, estado), i);
   }
@@ -915,7 +919,7 @@ $('menu').onclick = e => { if (e.target.closest('button') || e.target === $('men
 $('bHist').onclick = () => { pintarLog(); abrir('mHist'); };
 $('bInfoPos').onclick = abrirPosicion; $('panelSub').onclick = abrirPosicion;
 $('vPausa').onclick = () => { if (video.avance >= 1 && video.pausa) video.t = 0; video.pausa = !video.pausa; };
-$('vLento').onclick = () => { video.vel = video.vel < 1 ? 1 : .4; $('vLento').classList.toggle('on', video.vel < 1); };
+$('vLento').onclick = () => { video.vel = video.vel === .5 ? 1 : video.vel === 1 ? .25 : .5; $('vLento').textContent = { .5: '½×', 1: '1×', .25: '¼×' }[video.vel]; };
 $('vBarra').oninput = e => { pintarControles.arrastra = true; if (video.listo) video.ir(e.target.value / 1000); }; $('vBarra').onchange = () => { pintarControles.arrastra = false; };
 $('bHacer').onclick = () => { const f = ficha; cerrar('mTec'); if (f && !ocupado) jugar(f.i, f.t); };
 $('bNuevo').onclick = () => { if (!ocupado) nuevoCombate(); };
@@ -940,7 +944,7 @@ document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e =
 
 if (params.has('tira')) {   // ?tira=technique|position|1|0 (works, who): the video as a strip of pictures in window.TIRA
   nuevoCombate(); const [id, pos, ok, yo] = params.get('tira').split('|'), t = TECNICAS.find(t => t.id === id), top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1;
-  ficha = { t, i: +(yo || 0), st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok === '1' }; pintarFicha(); abrir('mTec'); ponerVideo(); video.grabar(1e9);
+  ficha = { t, i: +(yo || 0), st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok === '1' }; pintarFicha(); abrir('mTec'); $('vCanvas').width = 420; $('vCanvas').height = 320; ponerVideo(); video.grabar(1e9);
   const N = +(params.get('n') || 12), c = document.createElement('canvas'), W = 420, H = 320; c.width = W * 6; c.height = H * Math.ceil(N / 6); video.c.width = W; video.c.height = H;
   for (let j = 0; j < N; j++) { video.ir(j / (N - 1) * .8); video.cuadro(0); c.getContext('2d').drawImage(video.c, j % 6 * W, (j / 6 | 0) * H); }
   window.TIRA = c.toDataURL('image/jpeg', .9); console.log('LISTO', id, video.corte); return;
@@ -949,13 +953,18 @@ if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way aro
   nuevoCombate();
   const [n, m] = params.get('rutas').split('/').map(Number), N = +(params.get('pruebas') || 60), TOPE = +(params.get('tope') || 18), solo = params.get('ids'), azar = azarDe(+(params.get('semilla') || 11));
   const { de } = azar, F = fotos; F.preparar(); const L = F.l, S = new Simulador(L);
+  // How much the bodies fly: space between them, height above the mat and hips far apart, beyond what the start and the end need
+  const lindo = params.has('lindo'), PT = ['pelvis', 'pecho', 'cabeza', 'brazoi', 'brazod', 'antebrazoi', 'antebrazod', 'manoi', 'manod', 'musloi', 'muslod', 'piernai', 'piernad', 'piei', 'pied']; let vuelo = 0, muestras = [];
+  const mirar = () => { const P = [0, 1].map(i => PT.map(p => S.posicion(i, p).clone())); let gap = 9; for (const a of P[0]) for (const b of P[1]) gap = Math.min(gap, a.distanceTo(b)); muestras.push([gap, Math.min(...P[0].map(p => p.y)), Math.min(...P[1].map(p => p.y)), P[0][0].distanceTo(P[1][0])]); };
+  const medir = () => { const n = muestras.length, tope = [0, 1, 2, 3].map(j => Math.max(muestras[0][j], muestras[n - 1][j])); return muestras.reduce((a, m) => a + Math.max(0, m[0] - Math.max(.2, tope[0])) * 3 + Math.max(0, m[1] - tope[1] - .08) + Math.max(0, m[2] - tope[2] - .08) + Math.max(0, m[3] - tope[3] - .12), 0) * 5; };
   const probar = (t, st, ok, rutas, v, yo = 0) => {
     S.construir(L); let e = estPose(st.pos, st.top);
     const paso = (est, llega, ay) => { const c = est.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(est.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.llega = llega; const r = L.map((l, i) => S.referencia(l, est[i])); S.paso(r, .02, ay); return r; };
     let e0 = e; if (v) { const z = k => .05 * Math.sin(k * 12.9 + v * 78.2); e0 = e.map((x, i) => { const o = copiarEst(x); o.p.x += z(i); o.p.z += z(i + 3); return o; }); }
     for (let q = 0; q < .4; q += .02) paso(e0, false, [1, 1]);
-    let r; for (const p of pasosDe(t, yo, ok, st, rutas)) { const pl = planDe(p, e, yo), D = p.dur + (p.exacto ? 1 : 0); for (let q = 0; q < D; q += .02) { const k = Math.min(1, q / p.dur); r = paso(pl.en(k), k > .85 && !!p.exacto, control(p.tec, yo, k)); } e = pl.destino; }
-    return S.nota(r) + 50 * Math.max(0, S.lejos(r) - .85);
+    muestras = []; if (lindo) mirar(); let r, cu = 0; for (const p of pasosDe(t, yo, ok, st, rutas)) { const pl = planDe(p, e, yo), D = p.dur + (p.exacto ? 1 : 0); for (let q = 0; q < D; q += .02) { const k = Math.min(1, q / p.dur); r = paso(pl.en(k), k > .85 && !!p.exacto, control(p.tec, yo, k)); if (lindo && ++cu % 5 === 0) mirar(); } e = pl.destino; }
+    if (lindo) vuelo = medir();
+    return S.nota(r) + (lindo ? 90 : 50) * Math.max(0, S.lejos(r) - (lindo ? .75 : .85));
   };
   const gen = () => rutaAlAzar(azar);
   const muta = g => { const o = { ...g }, q = gen(); for (const k of ['s', 'r', 'y', 'a', 'b', 'd']) if (azar() < .22) o[k] = q[k]; if (azar() < .75) { const x = [...o.m]; for (let j = 0; j < 1 + azar() * 2; j++) { const c = Math.floor(azar() * 8); x[c] = azar() < .3 ? '0' : q.m[c]; } o.m = x.join(''); } if (azar() < .12) o.c = [de([0, .5, 1]), de([1, -1]), de([.14, .3]), 0]; return o; };
@@ -965,6 +974,17 @@ if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way aro
       const id = claveRuta(t, yo, ok, pos); if (solo ? !solo.split(',').includes(id) : false) continue; if (k++ % m !== n) continue;
       const st = { pos, top: POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, np0 = pasosDe(t, yo, ok, st, null).length; let np = np0;
       const nota = R => { const x = probar(t, st, ok, R, 0, yo); if (x > mejor.n * 1.5 + 8) return x; const y = probar(t, st, ok, R, 1, yo); return (x + y + Math.max(x, y)) / 3; };
+      if (lindo) {   // the route already arrives: now the one that arrives with the bodies closest together
+        const ver = R => { const a = probar(t, st, ok, R, 0, yo), va = vuelo; if (a > 40) return { n: a, c: 1e6 }; const b = probar(t, st, ok, R, 1, yo); return { n: Math.max(a, b), v: (va + vuelo) / 2, c: (va + vuelo) / 2 + Math.max(0, Math.max(a, b) - 14) * 1.5 + (R || []).reduce((z, g) => z + (g && g.m ? g.s * 4 + Math.abs(g.y) * 5 + [...g.m].reduce((q, x, i) => q + (+x ? .35 + (i % 4 < 2 && x > 1 ? .4 : 0) + (i % 4 > 1 && x > 3 ? .3 : 0) : 0), 0) : 0), 0) }; };
+        const R0 = RUTAS[id] || null, u0 = ver(R0); let u = { ...u0, R: R0 }, j = 0;
+        if (u0.c > 3.5) for (; j < N && u.c > 2; j++) {
+          let R; const azules = azar(), np = pasosDe(t, yo, ok, st, null).length, suave = () => { const g = gen(); g.s = de([0, .1, .15, .2, .3]); g.y = de([0, 0, .1, .15, .2, -.1]); g.d = de([1.25, 1.5, 1.8, 2.2]); return g; };
+          if (azules < .3 || !u.R) { R = Array(np + (azar() < .45 ? 1 : 0)).fill(null); R[R.length - 1] = suave(); if (R.length > np) R[np - 1] = suave(); }
+          else { R = u.R.map(g => g && { ...g, m: g.m }); while (R.length < np) R.push(null); const q = azar(); if (q < .1 && R.length === np) R.push(suave()); const x = R.length - 1 - (azar() < .35 && R.length > 1 ? 1 : 0); if (!R[x]) R[x] = suave(); else { const g = suave(), h = R[x] = { ...R[x] }; if (h.m) { for (const k of ['s', 'r', 'y', 'a', 'b', 'd']) if (azar() < .3) h[k] = g[k]; const z = [...h.m]; for (let i = 0; i < 1 + azar() * 2; i++) { const c = Math.floor(azar() * 8); z[c] = azar() < .4 ? '0' : g.m[c]; } h.m = z.join(''); } else Object.assign(h, g); if (azar() < .15) h.c = [de([0, .5, 1]), de([1, -1]), de([.05, .14, .3]), 0]; else if (azar() < .1) delete h.c; } }
+          const w = ver(R); if (w.c < u.c) u = { ...w, R }; if (j % 5 === 0) await new Promise(r => setTimeout(r));
+        }
+        console.log('LINDA', id, 'vuelo', (u0.v ?? -1).toFixed(1), (u.v ?? -1).toFixed(1), 'c', u0.c.toFixed(1), u.c.toFixed(1), 'nota', u0.n.toFixed(0), u.n.toFixed(0), j, JSON.stringify(u.R).replace(/"/g, "'")); await new Promise(r => setTimeout(r)); continue;
+      }
       let mejor = { n: 1e9, c: 1e9, R: null }; const ya = RUTAS[id] || null, n0 = nota(ya); mejor = { n: n0, c: n0 + feo(ya), R: ya }; let hechas = 0;
       if (params.has('dos') && n0 > TOPE && (!ya || ya.length === np)) { np++; }
       if (n0 > TOPE) for (; hechas < N && mejor.n > TOPE * .6; hechas++) {
@@ -978,13 +998,44 @@ if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way aro
     console.log('LISTO'); })();
   return;
 }
+if (params.has('gestos')) {   // ?gestos=n/m&pruebas=N: for the ways to hold, defend and set up whose hands do not arrive, looks for the side, height and lean with which they do
+  nuevoCombate(); const [n, m] = params.get('gestos').split('/').map(Number), N = +(params.get('pruebas') || 60), solo = params.get('ids'), azar = azarDe(+(params.get('semilla') || 7)), { de } = azar; fotos.preparar(); const L = fotos.l, S = new Simulador(L); let k = 0;
+  const cambiar = (x, f) => x.split(';').map(y => y.trim()).filter(Boolean).map(f).join('; '), lado = c => c === 'i' ? 'd' : 'i', esMod = y => /^[a-z]+=/.test(y);
+  const muta = x => { const q = azar();
+    if (q < .15) return cambiar(x, y => esMod(y) ? y : y.replace(/^(R )?mano([id])/, (_, r, c) => r ? _ : 'mano' + lado(c)));
+    if (q < .3) return cambiar(x, y => esMod(y) || azar() < .4 ? y : y.replace(/> ((?:o\.)?(?:brazo|antebrazo|muslo|pierna|pie|hombro|mano))([id])\b/, (_, p, c) => `> ${p}${lado(c)}`));
+    if (q < .4) return cambiar(x, y => esMod(y) || azar() < .4 ? y : y.replace(/:(f|b)?([id])\b/, (_, a, c) => `:${a || ''}${de([lado(c), c])}`));
+    if (q < .6) return cambiar(x, y => esMod(y) || azar() < .3 ? y : y.replace(/(> [a-z.]+:)(\.\d+)/, (_, p, t) => p + Math.max(.05, Math.min(.95, +t + de([-.25, -.15, -.1, .1, .15, .25]))).toFixed(2).replace(/^0/, '').replace(/0$/, '')));
+    const M = {}; for (const y of x.split(';')) { const z = /^\s*(col|cue|p|g)=(.+)$/.exec(y); if (z) M[z[1]] = z[2].split(',').map(Number); }
+    const c = de(['col', 'col', 'col', 'p', 'p', 'g', 'cue']), v = M[c] || []; const lim = (z, a) => Math.max(-a, Math.min(a, z));
+    if (c === 'col') { const j = de([0, 0, 1, 2]); for (let i = 0; i < 3; i++) v[i] = v[i] || 0; v[j] = lim(v[j] + de([-12, -6, 6, 12, 18]), 28); } else if (c === 'p') { for (let i = 0; i < 3; i++) v[i] = v[i] || 0; const j = de([0, 2, 2, 1]); v[j] = +lim(v[j] + de([-.08, -.04, .04, .08]), .16).toFixed(2); } else if (c === 'g') v[0] = lim((v[0] || 0) + de([-10, 10, 18, -18]), 28); else v[0] = lim((v[0] || 0) + de([-6, 6]), 18);
+    M[c] = v; return [...x.split(';').map(y => y.trim()).filter(y => y && !/^(col|cue|p|g)=/.test(y)), ...Object.entries(M).filter(([, v]) => v.some(z => z)).map(([c, v]) => `${c}=${v.join()}`)].join('; '); };
+  const nota = (x, t, pos, top, yo) => {
+    const ini = estPose(pos, top), ya = new Set(ini.flatMap(z => z.enl.map(y => y.e))); let est; try { est = hacerGesto(x, ini, yo, L); } catch (e) { return { c: 1e9 }; }
+    const pl = trayecto(ini, est, { ...NORMAL, arco: 0 }, yo); S.construir(L);
+    const paso = es => { const c = es.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(es.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.paso(L.map((l, i) => S.referencia(l, es[i])), .02, [1, 1]); };
+    for (let q = 0; q < .4; q += .02) paso(ini); for (let q = 0; q < 2.3; q += .02) paso(pl.en(Math.min(1, q / 1.3)));
+    let c = 0, mal = 0, nuevos = 0; for (const y of S.enl) { const { pa, pb } = S.extremos(y), d = pa.distanceTo(pb) * 100; if (!ya.has(y.e)) { nuevos++; c += Math.max(0, d - 3); mal = Math.max(mal, d); } else if (d > 12) c += (d - 12) * .4; }
+    const G = leerGesto(x), a = (k, w) => (G.m[k] || []).reduce((z, y) => z + Math.abs(y) * w, 0); return { c: c + a('col', .08) + a('cue', .05) + a('p', 12) + a('g', .06), mal };
+  };
+  (async () => { for (const t of TECNICAS) if (t.clase) { const pos = t.desde[0]; if (solo && !solo.split(',').includes(t.id)) continue; if (k++ % m !== n) continue;
+    const top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, n0 = nota(t.gesto, t, pos, top, 0); let mejor = { ...n0, x: t.gesto }, j = 0;
+    if (n0.mal > 6) for (; j < N && mejor.mal > 4.5; j++) { let x = muta(mejor.x); if (azar() < .5) x = muta(x); if (azar() < .25) x = muta(x); const r = nota(x, t, pos, top, 0); if (r.c < mejor.c) mejor = { ...r, x }; if (j % 4 === 0) await new Promise(r => setTimeout(r)); }
+    console.log('GESTO', t.id, (n0.mal || 0).toFixed(0), mejor.mal.toFixed(0), j, '=>', mejor.x); }
+    console.log('LISTO'); })(); return;
+}
 if (params.has('videos')) { Simulador.vigilar = true;   // test: ?videos=n/m simulates the videos of one part of the techniques and logs how well each one ends
   nuevoCombate(); const [n, m] = params.get('videos').split('/').map(Number); let k = 0;
   for (const t of TECNICAS) for (const pos of t.desde) for (const yo of POSICIONES[pos].neutral ? [0, 1] : [0]) for (const ok of t.clase ? [true] : [true, false]) {
+    if (params.has('ids') && !params.get('ids').split(',').includes(t.id)) continue;
     if (k++ % m !== n) continue;
     const top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1); ficha = { t, i: yo, st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok }; pintarFicha();
+    const ini0 = new Set(estPose(pos, top).flatMap(x => x.enl.map(y => y.e)));
     ponerVideo(); video.grabar(1e9); const S = video.sim; S.llega = true;
     const est = video.est, e = est.map(copiarEst); fotos.l.forEach((l, i) => l.aplicar(e[i])); console.log('VIDEO', t.id, pos + (yo ? '/1' : ''), ok, video.corte ? 'CORTE' : '', 'nota', S.nota(fotos.l.map((l, i) => S.referencia(l, est[i]))).toFixed(0), 'cuadros', video.cuadros.length, S.cruces);
+    const vuelta = () => { const L = fotos.l, fin = estPose(pos, top), pl = trayecto(est, fin, { ...NORMAL, arco: 0 }, yo); let r; for (let q = 0; q < .85; q += .02) { const z = pl.en(Math.min(1, q / .45)), c = z.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(z.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); r = L.map((l, i) => S.referencia(l, z[i])); S.paso(r, .02, [1, 1]); } return S.lejos(r); };
+    if (t.clase) for (const x of est.flatMap((x, i) => x.enl.map(y => ({ i, e: y.e })))) if (!ini0.has(x.e)) { const q = S.enl.find(y => y.i === x.i && y.e === x.e); if (q) { const { pa, pb } = S.extremos(q), d = pa.distanceTo(pb) * 100; if (d > 6) console.log('LEJOS', pos + '/' + t.rol, t.id, d.toFixed(0) + 'cm', x.e.txt || JSON.stringify([x.e.A, x.e.B])); } }
+    if (t.clase) { const v = vuelta(); if (v > .85) console.log('VUELTA', t.id, v.toFixed(2), t.gesto); }
   }
   console.log('LISTO'); return;
 }

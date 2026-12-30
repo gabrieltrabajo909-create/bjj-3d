@@ -1,6 +1,6 @@
 # Jiu-Jitsu 3D
 
-A turn-based 3D Brazilian jiu-jitsu game for learning **the best move in every position**.
+A turn-based 3D **No-Gi** Brazilian jiu-jitsu game for learning **the best move in every position**.
 Two realistic rigged human models (a full Mixamo skeleton: spine, neck, clavicles, shoulders, elbows, wrists, fingers, hips, knees, ankles) perform each technique; you control Red,
 the computer controls Green. Every match starts standing and progresses until the submission.
 
@@ -20,17 +20,19 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 - **Phone-first screen**: compact score bar, the move list at the bottom (it folds away while the fighters move),
   a symbol for every technique type, and the coach's notes with a Continue button. Menu and match history behind icons.
 - **17 positions** (standing, body lock clinch, closed, open, half, butterfly and De la Riva guard, side control, north-south,
-  knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **223 techniques** and 147 ways to
+  knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **217 No-Gi techniques** (nothing that needs a jacket or a belt) and 147 ways to
   hold, defend and set up.
-- **Exact positions**: each of the 17 positions and 43 submissions declares its contacts (which hand holds which wrist, where
+- **Exact positions**: each of the 17 positions and 38 submissions declares its contacts (which hand holds which wrist, where
   each hook goes, how the legs lock) and was solved with the physics engine until they closed. In a match the bodies move with physics.
+- **Each fighter is one single color**, head included, with two black dots for eyes: you always know whose arm it is.
 - **Nobody goes through anybody**: collisions are never switched off. Every movement has a tested way around the other body (make space, fold or open
   the limb in the way, go in). If the bodies still get tangled, the game rehearses a way out in a hidden simulation and does it; if there is none,
   the picture cuts to the position.
 - **You can read the position**: numbered markers on every grip and hook, a list in words of who holds what, a picture of where
   each move takes you (and where you land if it fails), and a camera that looks for the clearest angle.
-- **A video of every move**: tap the picture of a technique to watch the whole transition, simulated with the same physics, when it works
-  and when it fails, with slow motion, a time bar and a camera you can turn. Below it, only if you want to read: why it can work
+- **A video of every move**, also for holding, defending and setting up: tap the picture (or the i) to watch the whole transition, simulated with the same physics, when it works
+  and when it fails, at half speed by default (also 1× and ¼×), with a time bar and a camera you can turn. The technique is explained in short
+  numbered steps that light up while they happen; tap one to jump there. Below it, only if you want to read: why it can work
   right now, the grips, and a guide to the position you are in and the one you go to.
 - **Why it failed**: after a failed move the coach names what was against you, how it is stopped, and what would have raised the chance (with numbers),
   and lets you watch the better move.
@@ -60,8 +62,6 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 
 ## Sources for the statistics
 
-- Williams et al. (2019), *Technique utilisation and efficiency in competitive Brazilian Jiu-Jitsu matches at white and
-  blue belts*, IJPAS 19(3). Guard pull 94%, scissor sweep 55%, back take 60%, X-guard sweep 63%, hip bump 38%.
 - The Grappling Conjecture, *The Year in No-Gi Grappling 2024*: 2,495 submission attempts (15% success); kneebar 27.2%,
   rear naked choke 25.7%, anaconda 22.7%, D'Arce 22.5%, inside heel hook 21.2%; sweeps 36%, takedowns 31%, passes 24%.
 - The Grappling Conjecture, *The Year in Nogi Grappling* 2023 and 2025: completion rates by technique and by position.
@@ -70,7 +70,8 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 - Andreato et al. (2013), *Physiological and Technical-tactical Analysis in Brazilian Jiu-jitsu Competition*, Asian J Sports Med
   (fatigue: lactate up, grip strength down). The energy amounts themselves are game rules.
 - IBJJF, *2023 World Championships submission breakdown*: 44.7% of submissions were chokes from the back, 21.3% armbars.
-- BJJ Heroes, IBJJF World Championship statistics 2014-2022.
+  (matches with the gi: used only for the general picture, not for the rate of a technique)
+- BJJ Heroes, IBJJF World Championship statistics 2014-2022 (also with the gi).
 
 Where no published data exists the rate is an estimate calibrated with those averages (each technique says so).
 
@@ -79,7 +80,8 @@ Where no published data exists the rate is an estimate calibrated with those ave
 No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offline.
 
 - `js/datos.js`: positions, techniques, rates, tips, defenses and sources (add a technique with one `T(...)` line).
-- `js/tecnicas2.js`: six more positions and 155 more techniques, in both languages. `js/es.js`: Spanish texts of the first 68.
+- `js/tecnicas2.js`: six more positions and more techniques, in both languages. `js/es.js`: Spanish texts of the first ones.
+- `js/gestos.js`: what the hands and feet do when holding, defending or setting up.
 - `js/acciones.js`: holding, defending and setting up. `js/reglas.js`: chances, energy and value iteration (no drawing).
 - `js/idioma.js`: language switch and help. `js/poses2.js`: poses of the new positions.
 - `js/cuerpo.js`: loads the rigged model, inverse kinematics, joint limits, drives the bones, pose blending.
@@ -107,5 +109,6 @@ MuJoCo © Google DeepMind (Apache 2.0).
 ## Physics tests
 
 `index.html?videos=0/1` simulates every technique (works and fails) and logs the deepest overlap of any two body parts during the whole movement,
+and which hands do not arrive, `?gestos=0/1` looks for a reachable grip for those, `?rutas=0/1&lindo` looks for ways around that keep the bodies closer,
 `?cadena=200` plays 200 techniques in a row, `?tira=montar|cien|1` makes a strip of pictures of one movement, and `?rutas=0/1` searches a way around
 the other body for the movements that do not arrive well (then `herramientas/armar_rutas.py`). `?tallas=160,190` changes the heights.

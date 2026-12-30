@@ -108,7 +108,7 @@ posicion('rodilla', {
   T: { raiz: { p: [.33, .55, -.12], r: [30, -112, 0] }, col: [30, 0, 0], cue: [-20, 0, 0],
     pi: { f: 'w', p: [.24, .28, .1], polo: [0, .1, 1] }, pd: { f: 'w', p: [.28, .08, -.72], polo: [-.6, 0, 1] },
     mi: { f: 'w', p: [-.1, .4, .42], polo: [1, 0, 0] }, md: { f: 'o:cabeza', p: [.05, -.05, .02], polo: [-1, 0, -.2] },
-    enl: ['piernai:.12:f > o.abdomen:.5:f', 'piernai:.85:f > o.pelvis:.6:i', 'pied:.5:dn > suelo | gira', 'manod > o.cuello:.4:i | puno', 'manoi > o.musloi:.85 | agarra'] },
+    enl: ['piernai:.12:f > o.abdomen:.5:f', 'piernai:.85:f > o.pelvis:.6:i', 'pied:.5:dn > suelo | gira', 'manod > o.cuello:.4:i | gancho', 'manoi > o.musloi:.85 | agarra'] },
 }, .7);
 
 posicion('montada', {
@@ -117,7 +117,7 @@ posicion('montada', {
     enl: [...PLANTADOS, 'manoi > o.pelvis:.6:d | palma', 'manod > o.pelvis:.6:i | palma'] },
   T: { raiz: { p: [0, .32, -.12], r: [26, 180, 0] }, col: [20, 0, 0], cue: [-14, 0, 0], ...KNEEL(28, 14),
     mi: { f: 'w', p: [-.3, .05, -.7], polo: [.7, .2, -.5] }, md: { f: 'o:cabeza', p: [.05, 0, 0], polo: [-.8, 0, -.4] },
-    enl: ['musloi:.8:in > o.abdomen:.7:d', 'muslod:.8:in > o.abdomen:.7:i', 'manod > o.cuello:.4:i | puno', 'manoi > suelo | palma', 'piernai:.02:f > suelo', 'piernad:.02:f > suelo'] },
+    enl: ['musloi:.8:in > o.abdomen:.7:d', 'muslod:.8:in > o.abdomen:.7:i', 'manod > o.cuello:.4:i | gancho', 'manoi > suelo | palma', 'piernai:.02:f > suelo', 'piernad:.02:f > suelo'] },
 });
 
 // North-south: chest on chest, arms under the shoulders holding the hips
@@ -241,12 +241,6 @@ posicion('sub_omoplata', {
     mi: { f: 'w', p: [-.42, .05, -.32], polo: [1, -.3, -.3] }, md: { f: 'pelvis', p: [-.24, .22, -.1], polo: [-1, .3, 0] },
     enl: ['manoi > suelo | palma', 'piernai:.02:f > suelo', 'piernad:.02:f > suelo'] },
 }, .8);
-// Cross collar choke: each hand deep in the opposite collar, wrists crossed, elbows down
-variante('sub_cruzada_gc', 'gc', {
-  B: { col: [34, 0, 0], sin: /^mano/, mi: { f: 'o:cabeza', p: [.08, -.02, .02], polo: [1, -.3, -.2] }, md: { f: 'o:cabeza', p: [-.08, -.02, .02], polo: [-1, -.3, -.2] },
-    mas: ['manod > o.cuello:0:d | puno', 'manoi > o.cuello:0:i | puno', 'antebrazoi:.7 > antebrazod:.7'] },
-  T: { raiz: { p: [0, .45, .34], r: [42, 180, 0] }, col: [24, 0, 0], cue: [12, 0, 0] },
-});
 // Kimura-free front chokes inside the guard: arm triangle and Ezekiel
 variante('sub_kata_gc', 'gc', {
   B: { col: [32, 0, 0], cue: [20, 0, 18], sin: /^mano/, mi: { f: 'o:pecho', p: [-.2, .1, -.1], polo: [1, .2, 0] }, md: { f: 'o:cabeza', p: [-.05, 0, -.1], polo: [-1, -.1, .2] },
@@ -285,17 +279,10 @@ const LLAVE_MONT = (arriba) => ({
 });
 variante('sub_americana_mont', 'montada', LLAVE_MONT(true));
 variante('sub_kimura_mont', 'montada', LLAVE_MONT(false));
-variante('sub_cruzada_mont', 'montada', {
-  T: { raiz: { p: [0, .33, -.1], r: [44, 180, 0] }, col: [40, 0, 0], cue: [14, 0, 0], sin: /^mano/, mi: { f: 'o:cabeza', p: [.08, -.02, .05], polo: [1, .1, 0] }, md: { f: 'o:cabeza', p: [-.08, -.02, .05], polo: [-1, .1, 0] },
-    mas: ['manod > o.cuello:0:d | puno', 'manoi > o.cuello:0:i | puno', 'antebrazoi:.7 > antebrazod:.7'] },
-  B: { sin: /^mano/, mi: { f: 'o:pecho', p: [-.2, -.1, .1], polo: [1, -.2, 0] }, md: { f: 'o:pecho', p: [.2, -.1, .1], polo: [-1, -.2, 0] }, mas: ['manoi > o.antebrazod:.4 | agarra', 'manod > o.antebrazoi:.4 | agarra'] },
-});
-// Ezekiel: left arm behind the neck, right fist across the throat, left hand holds the right sleeve
+// Ezekiel: left arm behind the neck, right fist across the throat, left hand holds the right forearm
 const EZEQUIEL = { sin: /^(mano|antebrazo)/, mi: { f: 'o:cabeza', p: [.1, 0, -.08], polo: [1, .2, 0] }, md: { f: 'o:cabeza', p: [-.05, 0, .09], polo: [-1, .3, 0] }, mas: ['antebrazoi:.6 > o.cuello:.5:b', 'manod:.6:b > o.cuello:.4:f | libre puno', 'manoi > antebrazod:.75 | agarra'] };
 variante('sub_ezequiel_mont', 'montada', { T: { ...EZEQUIEL, raiz: { p: [0, .31, -.08], r: [58, 180, 0] }, col: [26, 0, 0], cue: [-4, 0, 0] } });
 variante('sub_ezequiel_cien', 'cien', { T: { ...EZEQUIEL, mi: { f: 'o:cabeza', p: [-.05, 0, .09], polo: [1, .3, 0] }, md: { f: 'o:cabeza', p: [-.1, 0, -.08], polo: [-1, .2, 0] }, mas: ['antebrazod:.6 > o.cuello:.5:b', 'manoi:.6:b > o.cuello:.4:f | libre puno', 'manod > antebrazoi:.75 | agarra'] } });
-// Baseball choke: both hands on the collar like holding a bat
-variante('sub_beisbol', 'rodilla', { T: { sin: /^mano/, raiz: { p: [.36, .44, -.2], r: [56, -100, 0] }, col: [30, 0, 0], mi: { f: 'o:cabeza', p: [-.07, 0, .05], polo: [1, .2, 0] }, md: { f: 'o:cabeza', p: [.07, 0, -.02], polo: [-1, .2, 0] }, mas: ['manod > o.cuello:.3:bi | puno', 'manoi > o.cuello:.2:fd | puno'] } });
 // Armbar on the mat: T perpendicular on the left side, both legs over chest and face, arm straight with the elbow on the hips
 posicion('sub_armbar_suelo', {
   B: { raiz: { p: [0, .11, 0], r: [-90, 0, 0] }, col: [4, 0, 0], cue: [4, 0, 0], ...ACOSTADO,
@@ -328,13 +315,6 @@ variante('sub_corta', 'espalda', {
   T: { sin: /^mano/, md: { f: 'o:cabeza', p: [.12, .0, .02], polo: [-.4, -.3, 1] }, mi: { f: 'o:cabeza', p: [.16, .0, -.06], polo: [1, -.2, 0] }, mas: ['antebrazod:.6:f > o.cuello:.45:f', 'manod > manoi:dn | agarra', 'manoi > o.hombroi:u | libre'] },
   B: { cue: [4, 0, 0], sin: /^mano/, mas: ['manoi > o.antebrazod:.8 | agarra', 'manod > o.antebrazod:.35 | agarra'] },
 });
-// Bow and arrow: right hand in the far collar, left hand pulls the leg, bodies like a drawn bow
-variante('sub_arco', 'espalda', {
-  T: { raiz: { p: [-.16, .13, -.2], r: [-58, 28, 0] }, col: [6, 0, 0], sin: /./, pi: { f: 'w', p: [.2, .3, .26], polo: [.6, .3, .8] }, pd: { f: 'w', p: [-.05, .5, -.25], polo: [-.8, .5, .6] },
-    md: { f: 'o:cabeza', p: [.08, -.02, .04], polo: [-.3, -.2, 1] }, mi: { f: 'w', p: [.22, .3, .4], polo: [1, .2, .1] },
-    mas: ['manod > o.cuello:.3:fi | puno', 'antebrazod:.5 > o.cuello:.4:f', 'manoi > o.musloi:.9 | agarra', 'piernad:.4:b > o.hombrod:u', 'piernai:.8:b > o.abdomen:.3:f'] },
-  B: { raiz: { p: [.02, .14, .0], r: [-62, 0, 0] }, col: [2, 0, 0], sin: /^mano/, mas: ['manoi > o.antebrazod:.8 | agarra', 'manod > o.antebrazod:.4 | agarra'] },
-});
 // Triangle from the back: the legs close around the neck and the right arm
 variante('sub_triang_esp', 'espalda', {
   T: { raiz: { p: [0, .13, -.5], r: [-52, 0, 0] }, col: [30, 0, 0], sin: /./, pi: { f: 'w', p: [-.1, .55, -.05], polo: [1, .4, .5] }, pd: { f: 'w', p: [.1, .4, .0], polo: [-1, .4, .5] },
@@ -342,12 +322,6 @@ variante('sub_triang_esp', 'espalda', {
     mas: ['piernai:.45:b > o.cuello:.4:f', 'piernai:.9:f > piernad:.1:b', 'muslod:.7:in > o.hombrod:out', 'musloi:.6:in > o.cuello:.4:i', 'manoi > o.antebrazoi:.85 | agarra', 'manod > piernai:.85 | agarra'] },
   B: { raiz: { p: [0, .13, .02], r: [-44, 0, 0] }, sin: /^mano/, mi: { f: 'w', p: [.24, .36, .16], polo: [1, -.3, 0] }, md: { f: 'w', p: [-.05, .5, .1], polo: [-1, 0, .3] }, mas: ['manod > o.piernai:.55 | agarra'] },
 });
-// Clock choke: chest on the shoulder, right hand in the collar, legs walk around the head
-variante('sub_reloj', 'tortuga', {
-  T: { raiz: { p: [.56, .3, -.1], r: [80, -72, 0] }, col: [6, 0, 0], cue: [0, 0, 0], sin: /./, pi: { f: 'suelo', p: [.26, .07, -.8], polo: [0, 0, 1] }, pd: { f: 'suelo', p: [-.26, .07, -.76], polo: [0, 0, 1] },
-    md: { f: 'o:cabeza', p: [-.07, -.02, .06], polo: [-1, -.2, 0] }, mi: { f: 'o:pecho', p: [-.1, -.1, .15], polo: [1, -.2, 0] },
-    mas: ['pecho:.6:f > o.pecho:.7:bi', 'manod > o.cuello:.3:fi | puno', 'manoi > o.antebrazod:.8 | agarra', 'piei:.7:dn > suelo', 'pied:.7:dn > suelo'] },
-}, .5);
 // Crucifix: the legs lock one arm, the arms lock the other one and the neck
 posicion('sub_crucifijo', {
   B: { raiz: { p: [0, .13, 0], r: [-60, 0, 0] }, col: [6, 0, 0], cue: [0, 0, 0],

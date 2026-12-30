@@ -11,7 +11,7 @@ Object.assign(FUENTES, {
 const ES_POS = {   // Spanish names and texts of the first 11 positions: [name, top, bottom, description]
   pie: ['De pie', '', '', 'Los dos parados, peleando agarres. Desde acá se derriba, se llama a la guardia o se busca la espalda.'],
   gc: ['Guardia cerrada', 'dentro de la guardia', 'con la guardia cerrada', 'El de abajo cruza los tobillos detrás de la espalda del rival. Muy buena para raspar y atacar brazos y cuello; el de arriba tiene que abrirla antes de pasar.'],
-  ga: ['Guardia abierta', 'pasando la guardia', 'jugando guardia abierta', 'El de abajo controla con los pies en la cadera y agarres en las mangas. El de arriba está parado y quiere pasar.'],
+  ga: ['Guardia abierta', 'pasando la guardia', 'jugando guardia abierta', 'El de abajo controla con los pies en la cadera y agarres en las muñecas. El de arriba está parado y quiere pasar.'],
   media: ['Media guardia', 'arriba en media guardia', 'jugando media guardia', 'El de abajo atrapa una pierna del rival. Arriba quiere liberar la pierna; abajo quiere meter el brazo por debajo de la axila para raspar o ir a la espalda.'],
   cien: ['Cien kilos', 'controlando en cien kilos', 'debajo de cien kilos', 'Pecho contra pecho, cruzado sobre el cuerpo (side control). Posición dominante: arriba presiona y ataca los brazos; abajo hace marcos y saca la cadera.'],
   rodilla: ['Rodilla en la panza', 'con la rodilla en la panza', 'con la rodilla encima', 'La rodilla en el estómago y la otra pierna apoyada afuera. Mucha presión y movilidad; abre la armbar y la montada.'],
@@ -87,7 +87,7 @@ N('tirar_mar', 'Pull butterfly guard', 'Llamar a la guardia mariposa', 'pie', 'n
   'More active than closed guard; you must stay sitting up.|Más activa que la guardia cerrada; tenés que quedarte sentado.',
   'Push the head and force them flat right away.|Empujá la cabeza y acostalo enseguida.');
 N('tirar_dlr', 'Pull De la Riva guard', 'Llamar a la guardia De la Riva', 'pie', 'n', 'dlr', 'rival', 0, .80, 'Guard', { h: .1 }, null, null, 'EST',
-  'Grip the sleeve, sit and hook the front leg from the outside.|Agarrá la manga, sentate y enganchá la pierna adelantada por afuera.',
+  'Grip the wrist, sit and hook the front leg from the outside.|Agarrá la muñeca, sentate y enganchá la pierna adelantada por afuera.',
   'Good against opponents who stand and pass slowly.|Buena contra rivales que pasan parados y despacio.',
   'Turn your knee out and clear the hook before they settle.|Girá la rodilla afuera y sacá el gancho antes de que se acomode.');
 N('guil_pie', 'Standing guillotine', 'Guillotina de pie', 'pie', 'n', 'SUB', null, 0, .11, SUB, { f: .3, h: .1 }, RIV('gc'), 'sub_guil_pie', 'EST',
@@ -143,13 +143,13 @@ N('tirar_clinch', 'Pull guard from the clinch', 'Llamar a la guardia desde el cl
 
 // ---------- Closed guard ----------
 N('flor', 'Pendulum (flower) sweep', 'Raspado de péndulo (flor)', 'gc', 'bot', 'montada', 'yo', 2, .36, 'Sweep', { h: .1 }, RIV('ga'), null, 'EST',
-  'Grab the sleeve and the pants, swing your leg in a big arc and roll them over.|Agarrá la manga y el pantalón, balanceá la pierna en un arco grande y dalo vuelta.',
+  'Grab the wrist and the leg, swing your leg in a big arc and roll them over.|Agarrá la muñeca y la pierna, balanceá la pierna en un arco grande y dalo vuelta.',
   'Same start as the armbar: they defend one and get the other.|Empieza igual que la armbar: defiende una y le sale la otra.',
   'Keep the elbow tight and post the free leg.|Codo pegado y apoyá la pierna libre.');
 N('tobillos', 'Double ankle sweep', 'Raspado de tobillos', 'gc', 'bot', 'montada', 'yo', 2, .37, 'Sweep', { h: .1 }, RIV('ga'), null, 'EST',
   'When they stand, open, grab both ankles and push the hips with your knees.|Cuando se para, abrí, agarrá los dos tobillos y empujá la cadera con las rodillas.',
   'The answer to an opponent standing up in your guard.|La respuesta al rival que se para en tu guardia.',
-  'Stand with one foot back and grip the collar.|Parate con un pie atrás y agarrá la solapa.');
+  'Stand with one foot back and push the hips down with your hands.|Parate con un pie atrás y empujale la cadera con las manos.');
 N('omo_rasp', 'Omoplata sweep', 'Raspado de omoplata', 'gc', 'bot', 'cien', 'yo', 2, .40, 'Sweep', { h: .15 }, RIV('ga'), null, 'GC',
   'Lock the omoplata and, when they roll or posture to escape, come up on top.|Poné la omoplata y, cuando rueda o se endereza para salir, subí arriba.',
   'Sweeps that start from a submission are the best measured of all (57-70% once the attack is on; lower here because you still have to get it).|Los raspados que nacen de una sumisión son los de mejores números (57-70% con el ataque puesto; acá menos, porque falta ponerlo).',
@@ -162,10 +162,6 @@ N('kata_gc', 'Arm triangle from closed guard', 'Triángulo de brazo desde la gua
   'Push the arm across, trap it with your head and lock your arms around the neck.|Cruzale el brazo, trabalo con tu cabeza y cerrá los brazos alrededor del cuello.',
   'Also called head and arm choke. Even when it fails it opens the back.|También se llama estrangulación de cabeza y brazo. Aunque falle, abre la espalda.',
   'Lift the elbow to your ear side and posture.|Llevá el codo hacia tu oreja y enderezate.');
-N('loop', 'Loop choke', 'Estrangulación en lazo (loop choke)', 'gc', 'bot', 'SUB', null, 0, .12, SUB, { f: .1 }, null, 'sub_cruzada_gc', 'EST',
-  'Loose collar grip, bring the head down and thread your other arm behind the neck.|Agarre flojo de solapa, bajá la cabeza y pasá el otro brazo por detrás del cuello.',
-  'A gi trap for opponents who lower the head.|Una trampa con gi para el que baja la cabeza.',
-  'Keep the head up and strip the collar grip.|Cabeza arriba y sacá el agarre de la solapa.');
 N('mar_gc', 'Open to butterfly guard', 'Abrir a mariposa', 'gc', 'bot', 'mariposa', 'rival', 0, .70, 'Guard', {}, RIV('ga'), null, 'EST',
   'Unlock, sit up and put both hooks inside.|Abrí, sentate y poné los dos ganchos adentro.',
   'Changes a static guard into an active one.|Pasa de una guardia quieta a una activa.',
@@ -175,7 +171,7 @@ N('dlr_gc', 'Open to De la Riva', 'Abrir a De la Riva', 'gc', 'bot', 'dlr', 'riv
   'Useful when your guard is about to be opened anyway.|Sirve cuando igual te están por abrir la guardia.',
   'Keep the knees bent and step back.|Rodillas flexionadas y paso atrás.');
 N('ezequiel_gc', 'Ezekiel inside the guard', 'Ezequiel dentro de la guardia', 'gc', 'top', 'SUB', null, 0, .06, SUB, { f: .2 }, RIV('montada'), 'sub_ezequiel_gc', 'EST',
-  'Forearm across the throat, holding your own sleeve behind the head.|Antebrazo en la garganta agarrando tu propia manga por detrás de la cabeza.',
+  'Forearm across the throat, fist against the neck and the other arm behind the head.|Antebrazo en la garganta, puño contra el cuello y el otro brazo por detrás de la cabeza.',
   'Attacking from inside the guard is usually a mistake: you give up your posture and get swept.|Atacar desde adentro de la guardia suele ser un error: perdés la postura y te raspan.',
   'Bump with your hips: their arms are busy.|Empujá con la cadera: tiene los brazos ocupados.');
 N('sentar_ashi', 'Sit back to the ankle lock', 'Sentarse a la recta de tobillo', 'gc', 'top', 'ashi', 'rival', 0, .28, 'Leg attack', {}, RIV('ga'), null, 'EST',
@@ -197,19 +193,19 @@ N('subirse', 'Wrestle up to a double leg', 'Levantarse a doble pierna', 'ga', 'b
   'Wrestling up is one of the best sweeps in the numbers; the risk is the front headlock.|Subir luchando es de los raspados con mejores números; el riesgo es el control frontal.',
   'Sprawl and grab the head.|Tirá la cadera atrás y agarrá la cabeza.');
 N('globo', 'Balloon (roll-over) sweep', 'Raspado globo', 'ga', 'bot', 'montada', 'yo', 2, .34, 'Sweep', { f: .1, h: .1 }, null, null, 'GC',
-  'Feet on the hips, pull the sleeves and roll the opponent over your head.|Pies en la cadera, tirá de las mangas y pasalo por encima de tu cabeza.',
+  'Feet on the hips, pull the wrists and roll the opponent over your head.|Pies en la cadera, tirá de las muñecas y pasalo por encima de tu cabeza.',
   'Works when they lean on you with all their weight.|Sale cuando se apoya sobre vos con todo el peso.',
   'Keep the hips back and low.|Cadera atrás y baja.');
-N('collar_drag', 'Collar drag', 'Tirón de solapa (collar drag)', 'ga', 'bot', 'tortuga', 'yo', 2, .30, 'Sweep', { f: .1 }, null, null, 'EST',
-  'Deep collar grip, sit to the side and pull the opponent down past you.|Agarre profundo de solapa, sentate de costado y tirá al rival hacia el piso.',
+N('collar_drag', 'Collar tie drag', 'Tirón de la nuca (collar tie drag)', 'ga', 'bot', 'tortuga', 'yo', 2, .30, 'Sweep', { f: .1 }, null, null, 'EST',
+  'Hand behind the neck, sit to the side and pull the head down past you.|Mano en la nuca, sentate de costado y tirá al rival hacia el piso.',
   'You come out behind them.|Salís por atrás de él.',
-  'Posture up and strip the collar grip.|Enderezate y sacá el agarre de solapa.');
+  'Posture up and clear the hand from your neck.|Enderezate y sacate la mano de la nuca.');
 N('triang_ga', 'Triangle from open guard', 'Triángulo desde guardia abierta', 'ga', 'bot', 'SUB', null, 0, .14, SUB, { h: .35 }, null, 'sub_triangulo', 'EST',
   'Push one hand inside, shoot the legs over the shoulder and lock.|Empujá una mano hacia adentro, tirá las piernas sobre el hombro y cerrá.',
   'Good when they reach inside to grab your legs.|Buena cuando mete un brazo para agarrarte las piernas.',
   'Keep both elbows inside your knees.|Los dos codos por dentro de tus rodillas.');
 N('omo_ga', 'Omoplata from open guard', 'Omoplata desde guardia abierta', 'ga', 'bot', 'SUB', null, 0, .10, SUB, { h: .2 }, null, 'sub_omoplata', 'EST',
-  'Sleeve control, swing the leg over the shoulder and turn.|Control de manga, pasá la pierna sobre el hombro y girá.',
+  'Wrist control, swing the leg over the shoulder and turn.|Control de muñeca, pasá la pierna sobre el hombro y girá.',
   'Rarely finishes, but it stops the pass.|Casi nunca finaliza, pero frena el pase.',
   'Posture and circle toward the trapped arm.|Enderezate y girá hacia el brazo atrapado.');
 N('dlr_ga', 'Hook De la Riva', 'Enganchar De la Riva', 'ga', 'bot', 'dlr', 'rival', 0, .68, 'Guard', { h: .1 }, null, null, 'EST',
@@ -293,7 +289,7 @@ N('darce_media', 'D\'Arce from half guard', 'D\'Arce desde media guardia', 'medi
 N('kimura_mt', 'Kimura from top half', 'Kimura desde arriba en media', 'media', 'top', 'SUB', null, 0, .17, SUB, { f: .35 }, null, 'sub_kimura_cien', 'GC',
   'Catch the wrist of the framing arm and lock the figure four.|Atrapá la muñeca del brazo que hace marco y cerrá la figura cuatro.',
   'Even without the finish, the grip helps you pass.|Aunque no finalices, el agarre te ayuda a pasar.',
-  'Hide the hand on your belt.|Escondé la mano en tu cinturón.');
+  'Hide the hand on your own hip.|Escondé la mano en tu propia cadera.');
 N('esp_media', 'Take the back as they turn', 'Tomar la espalda cuando gira', 'media', 'top', 'espalda', 'yo', 4, .22, 'Back take', {}, null, null, 'EST',
   'When they turn for the leg, circle behind and put the hooks in.|Cuando gira a buscar la pierna, pasá atrás y poné los ganchos.',
   'Needs the opponent to turn away.|Necesita que el rival gire.',
@@ -304,12 +300,12 @@ N('ns_cien', 'Move to north-south', 'Pasar a norte-sur', 'cien', 'top', 'ns', 'y
   'Walk around the head without lifting your chest.|Caminá alrededor de la cabeza sin levantar el pecho.',
   'Follows the opponent when they block one side.|Sirve para seguir al rival cuando bloquea un lado.',
   'Bring your knees up when there is space.|Subí las rodillas cuando aparece espacio.');
-N('armbar_lejos', 'Far-side armbar', 'Armbar al brazo lejano', 'cien', 'top', 'SUB', null, 0, .17, SUB, { f: .1 }, RIV('gc'), 'sub_armbar_suelo', 'IB23',
+N('armbar_lejos', 'Far-side armbar', 'Armbar al brazo lejano', 'cien', 'top', 'SUB', null, 0, .17, SUB, { f: .1 }, RIV('gc'), 'sub_armbar_suelo', 'EST',
   'Hook the outside arm, spin around the head and sit back.|Pescá el brazo de afuera, girá alrededor de la cabeza y sentate.',
   'Fish the far arm when they push your neck. Missing it costs the position.|Pescá el brazo lejano cuando te empuja el cuello. Si falla perdés la posición.',
   'Do not push with a straight arm.|No empujes con el brazo estirado.');
 N('ezequiel_cien', 'Ezekiel from side control', 'Ezequiel desde cien kilos', 'cien', 'top', 'SUB', null, 0, .14, SUB, { f: .2 }, null, 'sub_ezequiel_cien', 'EST',
-  'Arm behind the head, hold your sleeve and push the forearm over the throat.|Brazo detrás de la cabeza, agarrá tu manga y pasá el antebrazo por la garganta.',
+  'Arm behind the head, hold your own forearm and push the other one over the throat.|Brazo detrás de la cabeza, agarrate el antebrazo y pasá el antebrazo por la garganta.',
   'Hidden and low risk.|Disimulada y de poco riesgo.',
   'Both hands under the forearm and turn in.|Las dos manos bajo el antebrazo y girá hacia él.');
 N('espalda_cien', 'Take the back when they turn away', 'Tomar la espalda cuando se da vuelta', 'cien', 'top', 'espalda', 'yo', 4, .30, 'Back take', {}, null, null, 'EST',
@@ -345,8 +341,8 @@ N('ns_choke', 'North-south choke', 'Estrangulación norte-sur', 'ns', 'top', 'SU
 N('kimura_ns', 'North-south kimura', 'Kimura desde norte-sur', 'ns', 'top', 'SUB', null, 0, .21, SUB, { f: .35 }, null, 'sub_kimura_ns', 'GC',
   'Lock the arm, sit up with the head between your knees and turn the shoulder.|Cerrá el agarre, sentate con la cabeza entre tus rodillas y girá el hombro.',
   'The strongest kimura position: the head cannot move.|La posición más fuerte para la kimura: la cabeza no se puede mover.',
-  'Hold your own belt or shorts.|Agarrate tu propio cinturón o short.');
-N('armbar_ns', 'Armbar from north-south', 'Armbar desde norte-sur', 'ns', 'top', 'SUB', null, 0, .17, SUB, {}, RIV('gc'), 'sub_armbar_suelo', 'EST',
+  'Hold your own shorts or thigh.|Agarrate tu propio short o el muslo.');
+N('armbar_ns', 'Armbar from north-south', 'Armbar desde norte-sur', 'ns', 'top', 'SUB', null, 0, .17, SUB, {}, RIV('ga'), 'sub_armbar_suelo', 'EST',
   'With the kimura grip, step over the head and sit back.|Con el agarre de kimura, pasá la pierna por la cabeza y sentate.',
   'The follow-up when they hide the hand.|La continuación cuando esconde la mano.',
   'Stack and come up on your knees.|Subite encima y a las rodillas.');
@@ -376,10 +372,6 @@ N('cien_rod', 'Settle back to side control', 'Volver a cien kilos', 'rodilla', '
   'Drop the hip and go back chest to chest.|Bajá la cadera y volvé pecho contra pecho.',
   'The safe choice when they start to escape.|La opción segura cuando empieza a escaparse.',
   'Keep the knee in when the weight moves.|Dejá la rodilla adentro cuando se mueve el peso.');
-N('beisbol', 'Baseball bat choke', 'Estrangulación bate de béisbol', 'rodilla', 'top', 'SUB', null, 0, .15, SUB, { f: .15 }, null, 'sub_beisbol', 'EST',
-  'Both hands on the collar like a bat, then turn toward the head.|Las dos manos en la solapa como un bate y girá hacia la cabeza.',
-  'A gi choke set up while they worry about the knee.|Estrangulación con gi mientras el rival se preocupa por la rodilla.',
-  'Break the first collar grip.|Rompé el primer agarre de solapa.');
 N('kimura_rod', 'Far-side kimura', 'Kimura al brazo lejano', 'rodilla', 'top', 'SUB', null, 0, .16, SUB, { f: .35 }, null, 'sub_kimura_cien', 'EST',
   'Catch the arm that pushes your knee and drop to side control with the lock.|Atrapá el brazo que te empuja la rodilla y bajá a cien kilos con la llave.',
   'Uses the push that everyone does under the knee.|Aprovecha el empujón que hace todo el mundo.',
@@ -407,7 +399,7 @@ N('kata_mont', 'Arm triangle from mount', 'Triángulo de brazo desde la montada'
   'If it fails you still have side control.|Si falla, todavía tenés cien kilos.',
   'Keep the elbows on your ribs.|Los codos pegados a las costillas.');
 N('ezequiel_mont', 'Ezekiel from mount', 'Ezequiel desde la montada', 'montada', 'top', 'SUB', null, 0, .24, SUB, { f: .15 }, null, 'sub_ezequiel_mont', 'GC',
-  'One arm behind the head, hold your sleeve or fist and drive the other hand across the throat.|Un brazo detrás de la cabeza, agarrá tu manga o puño y pasá la otra mano por la garganta.',
+  'One arm behind the head, make a fist against the neck and drive the other hand across the throat.|Un brazo detrás de la cabeza, cerrá el puño contra el cuello y pasá la otra mano por la garganta.',
   'It had the best rate of 2025 (47%), but with few attempts, so here it is lowered.|Tuvo el mejor porcentaje de 2025 (47%), pero con pocos intentos, así que acá está rebajado.',
   'Keep the chin down and both hands under the arm.|Mentón abajo y las dos manos bajo el brazo.');
 N('triang_mont', 'Mounted triangle', 'Triángulo montado', 'montada', 'top', 'SUB', null, 0, .15, SUB, { h: .3 }, RIV('gc'), 'sub_triang_mont', 'EST',
@@ -677,7 +669,7 @@ N('talon_50', 'Heel hook from 50/50', 'Llave de talón desde 50/50', 'cincuenta'
 N('rasp_50', '50/50 sweep', 'Raspado de 50/50', 'cincuenta', 'bot', 'cincuenta', 'yo', 2, .44, 'Sweep', { f: .15 }, null, null, 'GC',
   'Come up over the locked legs and push the opponent back.|Subí por encima de las piernas trabadas y empujá al rival hacia atrás.',
   '44% in 2023. The famous see-saw: they can do it back.|44% en 2023. El famoso sube y baja: él puede devolvértelo.',
-  'Hold the sleeve and keep your posture.|Agarrá la manga y mantené la postura.');
+  'Hold the wrist and keep your posture.|Agarrá la muñeca y mantené la postura.');
 N('esp_50', 'Back take from 50/50', 'Espalda desde 50/50', 'cincuenta', 'bot', 'espalda', 'yo', 4, .18, 'Back take', { h: -.1 }, null, null, 'EST',
   'Invert under the leg and climb up the back.|Invertite por debajo de la pierna y trepá a la espalda.',
   'Low chance, big reward.|Poca chance, gran premio.',

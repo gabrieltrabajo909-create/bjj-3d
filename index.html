@@ -116,6 +116,8 @@
   #vPie { position: absolute; left: 8px; bottom: 7px; right: 8px; font-size: 12px; font-weight: 650; text-shadow: 0 1px 3px #000; pointer-events: none; }
   .vctl { display: flex; gap: 8px; align-items: center; margin-top: 8px; } .vctl input { flex: 1; min-width: 0; height: 30px; accent-color: var(--acento); } .vctl .icb.on { background: var(--acento); color: #1a1a1a; }
   .vsel { display: flex; gap: 6px; margin-top: 8px; } .vsel button { flex: 1; font-weight: 650; font-size: 14px; } .vsel button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, #17223f); }
+  #vPasos { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 4px; } #vPasos button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; padding: 7px 10px; font-size: 15px; font-weight: 500; line-height: 1.3; background: none; border: 1px solid transparent; border-radius: 10px; color: #d4dcec; }
+  #vPasos b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: #2a3a63; } #vPasos button.on { background: #22315a; border-color: var(--acento); color: #fff; } #vPasos button.on b { background: var(--acento); color: #1a1a1a; }
   .lee { border-top: 1px solid var(--borde); font-size: 14px; color: #d4dcec; } .lee summary { cursor: pointer; padding: 11px 2px; font-weight: 650; color: var(--texto); } .lee p { margin: 0 0 9px; }
   .mas_, .menos_ { display: flex; gap: 8px; margin: 0 0 7px; } .mas_::before, .menos_::before { content: "+"; flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: color-mix(in srgb, var(--bien) 25%, transparent); color: var(--bien); } .menos_::before { content: "–"; background: color-mix(in srgb, var(--mal) 25%, transparent); color: var(--mal); }
   #posTexto { font-size: 14.5px; } #posTexto .foto { max-width: 420px; margin: 0 auto 10px; }
@@ -250,7 +252,7 @@
   <div class="rolla">
     <h2 id="tecTit"></h2>
     <div class="vid"><canvas id="vCanvas" width="640" height="440"></canvas><span id="vCarga"><span class="spin"></span></span><span id="vPie"></span></div>
-    <div class="vctl"><button id="vPausa" class="icb"></button><input id="vBarra" type="range" min="0" max="1000" value="0" aria-label="Video"><button id="vLento" class="icb" title="Slow motion" data-tes="Cámara lenta">½</button></div>
+    <div class="vctl"><button id="vPausa" class="icb"></button><input id="vBarra" type="range" min="0" max="1000" value="0" aria-label="Video"><button id="vLento" class="icb" title="Speed" data-tes="Velocidad">½×</button></div>
     <div class="vsel" id="vSel"></div>
     <div id="tecTexto"></div>
   </div>
@@ -350,6 +352,7 @@
 <script src="js/datos.js"></script>
 <script src="js/tecnicas2.js"></script>
 <script src="js/es.js"></script>
+<script src="js/gestos.js"></script>
 <script src="js/acciones.js"></script>
 <script src="js/reglas.js"></script>
 <script src="js/idioma.js"></script>

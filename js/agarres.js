@@ -14,12 +14,12 @@ function nombrePunto(pt, grip) {
     return { en: `${LADO[l][0]} ${en}${x1.length ? ',' + x1 : ''}`, es: `${n[2] === 'a' ? 'la' : 'el'} ${es} ${LADO[l][1]}${n[2]}${x2.length ? ',' + x2 : ''}` };
   }
   const b = d.includes('b'), f = d.includes('f');
-  const n = pt.parte === 'cuello' ? (grip === 'puno' ? ['collar', 'el cuello del kimono'] : b ? ['back of the neck', 'la nuca'] : f ? ['throat', 'la garganta'] : ['neck', 'el cuello'])
-    : pt.parte === 'cabeza' ? (b ? ['back of the head', 'la parte de atrás de la cabeza'] : ['head', 'la cabeza']) : pt.parte === 'pecho' ? (grip === 'puno' ? ['collar', 'la solapa'] : b ? ['back', 'la espalda'] : ['chest', 'el pecho'])
+  const n = pt.parte === 'cuello' ? (b ? ['back of the neck', 'la nuca'] : f ? ['throat', 'la garganta'] : ['neck', 'el cuello'])
+    : pt.parte === 'cabeza' ? (b ? ['back of the head', 'la parte de atrás de la cabeza'] : ['head', 'la cabeza']) : pt.parte === 'pecho' ? (b ? ['back', 'la espalda'] : ['chest', 'el pecho'])
     : pt.parte === 'abdomen' ? (b ? ['lower back', 'la cintura, por atrás'] : ['waist', 'la cintura']) : b ? ['hips, from behind', 'la cadera, por atrás'] : ['hip', 'la cadera'];
   return { en: n[0], es: n[1] };
 }
-const VERBO = { agarra: ['holds', 'agarra'], gancho: ['hooks', 'engancha'], palma: ['presses on', 'se apoya en'], puno: ['grips', 'agarra'] };
+const VERBO = { agarra: ['holds', 'agarra'], gancho: ['hooks', 'engancha'], palma: ['presses on', 'se apoya en'], puno: ['presses the fist on', 'apoya el puño en'] };
 // One contact in words, or null when it is not worth a label (knees on the mat, chest on chest...)
 function frase(e) {
   const m = /^(mano|pie|pierna|antebrazo)([id])$/.exec(e.A.parte);
@@ -76,7 +76,8 @@ class Marcas {
 // ---------- Best angle ----------
 const TUBOS = [['Hips', 'Spine2', .13], ['Spine2', 'Neck', .12], ['Neck', 'Head', .08], ...['Left', 'Right'].flatMap(l => [[l + 'Arm', l + 'ForeArm', .045], [l + 'ForeArm', l + 'Hand', .038], [l + 'UpLeg', l + 'Leg', .075], [l + 'Leg', l + 'Foot', .05]])];
 // Looks for the direction from which hands, feet and heads of both fighters are least hidden. Returns { az, el } in radians.
-function mejorVista(dos, azAhora = null, elevaciones = [.42, .7]) {
+// sumas: scores of other moments of the same video, to find one angle that works for all of them.
+function mejorVista(dos, azAhora = null, elevaciones = [.42, .7], sumas = null, peso = 1) {
   const seg = [], pts = [], P = (L, b) => L.B[b].getWorldPosition(new THREE.Vector3());
   dos.forEach((L, i) => {
     for (const [a, b, r] of TUBOS) seg.push({ a: P(L, a), b: P(L, b), r, i, n: a + b });
@@ -92,9 +93,9 @@ function mejorVista(dos, azAhora = null, elevaciones = [.42, .7]) {
       n += q.w * (1 - tapa);
     }
     // long bodies look better from the side, and nobody likes a camera that spins half a turn for little
-    const eje = dos[0].B.Head.getWorldPosition(new THREE.Vector3()).sub(dos[0].B.Hips.getWorldPosition(new THREE.Vector3())); eje.y = 0;
-    n -= 1.2 * eje.length() * Math.abs(eje.normalize().dot(d));
+    for (const L of dos) { const eje = L.B.Head.getWorldPosition(new THREE.Vector3()).sub(L.B.Hips.getWorldPosition(new THREE.Vector3())); eje.y = 0; const l = eje.length(); if (l > .01) n -= (sumas ? 2.4 : .6) * Math.abs(eje.dot(d)); }
     if (azAhora != null) n -= .55 * Math.abs(Math.atan2(Math.sin(az - azAhora), Math.cos(az - azAhora)));
+    if (sumas) { const c = el + '/' + k; n = sumas[c] = (sumas[c] || 0) + n * peso; }
     if (!mejor || n > mejor.n) mejor = { n, az, el };
   }
   return mejor;
@@ -111,7 +112,7 @@ class Fotos {
     if (!this.esc) {
       this.esc = new THREE.Scene(); this.esc.background = new THREE.Color('#2b3b63');
       this.esc.add(new THREE.HemisphereLight('#ffffff', '#4a5a80', .62)); const l = new THREE.DirectionalLight('#ffffff', .6); l.position.set(1.5, 4, 2.5); this.esc.add(l);
-      const s = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshStandardMaterial({ color: new THREE.Color('#2f6f4f').convertSRGBToLinear(), roughness: 1 })); s.rotation.x = -Math.PI / 2; this.esc.add(s);
+      const s = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshStandardMaterial({ color: new THREE.Color('#6b7390').convertSRGBToLinear(), roughness: 1 })); s.rotation.x = -Math.PI / 2; this.esc.add(s);
       this.cam = new THREE.PerspectiveCamera(30, 1, .1, 20); this.l = this.pj.map(p => new Luchador(this.esc, p));
     } else this.l.forEach((L, i) => L.configurar(this.pj[i]));
   }
