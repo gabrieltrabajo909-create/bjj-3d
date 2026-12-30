@@ -415,7 +415,7 @@ if (params.has('cadena')) {
       const rol = POSICIONES[st.pos].neutral ? 'n' : st.top === i ? 'top' : 'bot', ops = TECNICAS.filter(t => !t.clase && t.desde.includes(st.pos) && t.rol === rol);
       if (params.has('conGestos') && azar() < .4) {   // also holding, defending and setting up, and the way back to the position
         const gs = TECNICAS.filter(t => t.clase && t.desde.includes(st.pos) && t.rol === rol), g = gs[Math.floor(azar() * gs.length)];
-        sim.construir(luch); asentada(e); e = correr(trayecto(e, gesto(g, i, e), { ...NORMAL, arco: 0 }, i), 1.1, .45, null, i); e = correr(trayecto(e, estPose(st.pos, st.top), { ...NORMAL, arco: 0 }, i), .45, .3, null, i);
+        sim.construir(luch); asentada(e); { const p = trayecto(e, gesto(g, i, e), { ...NORMAL, arco: 0 }, i); e = correr({ destino: p.destino, en: conRuta(p.en, rutaGesto(g.gesto), i) }, 1.3, .45, null, i); } e = correr(trayecto(e, estPose(st.pos, st.top), { ...NORMAL, arco: 0 }, i), .45, .3, null, i);
         if (sim.lejos(plantar(e)) > 1) peores.push(`gesto ${n} ${g.id} no vuelve ${sim.lejos(plantar(e)).toFixed(2)}`); i = 1 - i; continue;
       }
       const t = ops[Math.floor(azar() * ops.length)], exito = azar() < .6;
@@ -620,7 +620,7 @@ function contactosDe(D) {
 function ponerVideo() {
   if (!video) { document.querySelector('.vid').style.display = 'none'; return; }
   const { t, i, st, exito } = ficha, ini = estPose(st.pos, st.top), pasos = [], g = t.clase && (fotos.preparar(), gesto(t, i, ini, fotos.l));
-  if (g) pasos.push({ plan: e => trayecto(e, g, { ...NORMAL, arco: 0 }, i), dur: 1.3, extra: 1.6 });
+  if (g) pasos.push({ plan: e => { const p = trayecto(e, g, { ...NORMAL, arco: 0 }, i); return { destino: p.destino, en: conRuta(p.en, rutaGesto(t.gesto), i) }; }, dur: 1.3, extra: 1.6 });
   else {
     for (const p of pasosDe(t, i, exito, st)) pasos.push({ plan: e => planDe(p, e, i), dur: p.dur, extra: p.exacto ? 1.2 : 0, tec: p.tec, exacto: p.exacto });
   }
@@ -823,7 +823,7 @@ async function jugar(i, t) {
   const movido = sig.pos !== estado.pos || sig.top !== estado.top;
   if (t.clase) {
     await volver(); const g = gesto(t, i, actual);
-    if (exito) { await animar(g, 1.1, 0); await esperar(450); }
+    if (exito) { await animar(g, 1.3, 0, null, i, null, rutaGesto(t.gesto)); await esperar(450); }
     else { await animar(actual.map((e, k) => mezclar(e, g[k], .5, 0)), .6, 0); await animar(estPose(estado.pos, estado.top), .5, 0); }
   } else {
     await hacer(pasosDe(t, i, exito, estado), i);
@@ -1038,21 +1038,26 @@ if (params.has('gestos')) {   // ?gestos=n/m&pruebas=N: for the ways to hold, de
     if (q < .3) return cambiar(x, y => esMod(y) || azar() < .4 ? y : y.replace(/> ((?:o\.)?(?:brazo|antebrazo|muslo|pierna|pie|hombro|mano))([id])\b/, (_, p, c) => `> ${p}${lado(c)}`));
     if (q < .4) return cambiar(x, y => esMod(y) || azar() < .4 ? y : y.replace(/:(f|b)?([id])\b/, (_, a, c) => `:${a || ''}${de([lado(c), c])}`));
     if (q < .6) return cambiar(x, y => esMod(y) || azar() < .3 ? y : y.replace(/(> [a-z.]+:)(\.\d+)/, (_, p, t) => p + Math.max(.05, Math.min(.95, +t + de([-.25, -.15, -.1, .1, .15, .25]))).toFixed(2).replace(/^0/, '').replace(/0$/, '')));
+    if (q > .8) { const g = rutaAlAzar(azar), R = [de([0, 0, .1, .15, .2]), g.r, de([0, 0, .1]), +('1' + [...g.m].map(z => azar() < .55 ? '0' : z).join(''))], base = x.split(';').map(y => y.trim()).filter(y => y && !y.startsWith('via=')).join('; '); return azar() < .15 ? base : base + '; via=' + R.join(); }
     const M = {}; for (const y of x.split(';')) { const z = /^\s*(col|cue|p|g)=(.+)$/.exec(y); if (z) M[z[1]] = z[2].split(',').map(Number); }
     const c = de(['col', 'col', 'col', 'p', 'p', 'g', 'cue']), v = M[c] || []; const lim = (z, a) => Math.max(-a, Math.min(a, z));
     if (c === 'col') { const j = de([0, 0, 1, 2]); for (let i = 0; i < 3; i++) v[i] = v[i] || 0; v[j] = lim(v[j] + de([-12, -6, 6, 12, 18]), 28); } else if (c === 'p') { for (let i = 0; i < 3; i++) v[i] = v[i] || 0; const j = de([0, 2, 2, 1]); v[j] = +lim(v[j] + de([-.08, -.04, .04, .08]), .16).toFixed(2); } else if (c === 'g') v[0] = lim((v[0] || 0) + de([-10, 10, 18, -18]), 28); else v[0] = lim((v[0] || 0) + de([-6, 6]), 18);
     M[c] = v; return [...x.split(';').map(y => y.trim()).filter(y => y && !/^(col|cue|p|g)=/.test(y)), ...Object.entries(M).filter(([, v]) => v.some(z => z)).map(([c, v]) => `${c}=${v.join()}`)].join('; '); };
   const nota = (x, t, pos, top, yo) => {
     const ini = estPose(pos, top), ya = new Set(ini.flatMap(z => z.enl.map(y => y.e))); let est; try { est = hacerGesto(x, ini, yo, L); } catch (e) { return { c: 1e9 }; }
-    const pl = trayecto(ini, est, { ...NORMAL, arco: 0 }, yo); S.construir(L);
+    const pl = trayecto(ini, est, { ...NORMAL, arco: 0 }, yo); pl.en = conRuta(pl.en, rutaGesto(x), yo); S.construir(L);
     const paso = es => { const c = es.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(es.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.paso(L.map((l, i) => S.referencia(l, es[i])), .02, [1, 1]); };
     for (let q = 0; q < .4; q += .02) paso(ini); for (let q = 0; q < 2.3; q += .02) paso(pl.en(Math.min(1, q / 1.3)));
     let c = 0, mal = 0, nuevos = 0; for (const y of S.enl) { const { pa, pb } = S.extremos(y), d = pa.distanceTo(pb) * 100; if (!ya.has(y.e)) { nuevos++; c += Math.max(0, d - 3); mal = Math.max(mal, d); } else if (d > 12) c += (d - 12) * .4; }
-    const G = leerGesto(x), a = (k, w) => (G.m[k] || []).reduce((z, y) => z + Math.abs(y) * w, 0); return { c: c + a('col', .08) + a('cue', .05) + a('p', 12) + a('g', .06), mal };
+    const G = leerGesto(x), a = (k, w) => (G.m[k] || []).reduce((z, y) => z + Math.abs(y) * w, 0); const fin = pl.destino, vu = trayecto(fin, ini, { ...NORMAL, arco: 0 }, yo); let r; if (c < 25) { for (let q = 0; q < .9; q += .02) { const z = vu.en(Math.min(1, q / .45)); paso(z); r = L.map((l, i) => S.referencia(l, z[i])); } const v = S.lejos(r); if (v > .8) c += 8 + 20 * (v - .8); }   // and it has to be able to go back
+    const via = G.m.via; return { c: c + a('col', .08) + a('cue', .05) + a('p', 12) + a('g', .06) + (via ? .8 + via[0] * 4 + Math.abs(via[2]) * 4 + [...String(via[3])].slice(1).filter(z => z > 0).length * .3 : 0), mal };
   };
   (async () => { for (const t of TECNICAS) if (t.clase) { const pos = t.desde[0]; if (solo && !solo.split(',').includes(t.id)) continue; if (k++ % m !== n) continue;
-    const top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, n0 = nota(t.gesto, t, pos, top, 0); let mejor = { ...n0, x: t.gesto }, j = 0;
-    if (n0.mal > 6) for (; j < N && mejor.mal > 4.5; j++) { let x = muta(mejor.x); if (azar() < .5) x = muta(x); if (azar() < .25) x = muta(x); const r = nota(x, t, pos, top, 0); if (r.c < mejor.c) mejor = { ...r, x }; if (j % 4 === 0) await new Promise(r => setTimeout(r)); }
+    const top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, sem = [t.gesto, ...((window.ALTS || {})[t.id] || [])].map(x => ({ x, x0: x, ...nota(x, t, pos, top, 0) })), n0 = sem[0]; let j = 0;
+    const tes = x => x.split(';').filter(y => y.includes('>')).map(y => +((/> [a-z.]+:(\.\d+)/.exec(y) || [])[1] || 0)), cerca = (x, y) => { const a = tes(x), b = tes(y); return a.every((v, k) => Math.abs(v - (b[k] ?? v)) <= .21); };
+    const lista = sem.length > 1 ? sem.slice(1) : sem;   // the current one may have drifted away from its text: the alternatives go first
+    for (; j < N && Math.min(...lista.map(z => z.mal > 4.5 ? 99 : z.c)) > 3; j++) { const z = lista[j % 3 ? lista.reduce((a, b, k) => b.c < lista[a].c ? k : a, 0) : Math.floor(azar() * lista.length)]; let x = muta(z.x); if (azar() < .5) x = muta(x); if (azar() < .25) x = muta(x); if (!cerca(x, z.x0)) continue; const r = nota(x, t, pos, top, 0); if (r.c < z.c) Object.assign(z, r, { x }); if (j % 4 === 0) await new Promise(r => setTimeout(r)); }
+    const mejor = lista.reduce((a, b) => b.c < a.c ? b : a);
     console.log('GESTO', t.id, (n0.mal || 0).toFixed(0), mejor.mal.toFixed(0), j, '=>', mejor.x); }
     console.log('LISTO'); })(); return;
 }

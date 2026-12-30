@@ -15,14 +15,14 @@ const CLASES = {
 const ACC = {
   'pie/n': [
     ['hold', 'Circle and breathe|Moverse en círculo y respirar', 'Keep moving, light grips, long exhale. Make the opponent chase you.|Seguí en movimiento, agarres livianos, exhalá largo. Que te persiga.'],
-    ['defPos', 'Low stance, ready to sprawl|Base baja, listo para el sprawl', 'Hips back, elbows in and hands low, ready to throw the legs back.|Cadera atrás, codos adentro y manos bajas, listo para tirar las piernas atrás.'],
-    ['defSub', 'Chin down, hands in|Mentón abajo, manos adentro', 'Neck hidden and elbows bent: no guillotine, no flying attack.|Cuello escondido y codos flexionados: ni guillotina ni ataques voladores.'],
+    ['defPos', 'Low stance, ready to sprawl|Base baja, listo para el sprawl', 'Hips back, elbows in and a hand on the arm to feel the shot, ready to throw the legs back.|Cadera atrás, codos adentro y una mano en su brazo para sentir la entrada, listo para tirar las piernas atrás.'],
+    ['defSub', 'Chin down, hands in|Mentón abajo, manos adentro', 'Neck hidden and both hands on the arms above the elbows: no guillotine, no flying attack.|Cuello escondido y las dos manos en sus brazos, arriba del codo: ni guillotina ni ataques voladores.'],
     ['prepPos', 'Russian tie (two-on-one)|Agarre ruso (dos contra uno)', 'Both hands on one arm, head on the shoulder: the opponent cannot square up.|Las dos manos en un brazo y la cabeza en el hombro: el rival no puede ponerse de frente.'],
     ['prepSub', 'Collar tie, head down|Agarrar la nuca y bajar la cabeza', 'Hand behind the neck, elbow on the chest, and pull the head down.|Mano en la nuca, codo en el pecho y bajale la cabeza.']],
   'clinch/top': [
     ['hold', 'Squeeze and lean|Apretar y colgar el peso', 'Hands locked, head tight, let your weight hang on the lower back.|Manos cerradas, cabeza pegada, dejá caer tu peso en la zona lumbar.'],
     ['defPos', 'Head and hips tight|Cabeza y cadera pegadas', 'No space between the hips: no throw and no exit.|Sin espacio entre las caderas: ni proyección ni salida.'],
-    ['defSub', 'Forehead on the chest|Frente pegada al pecho', 'Head tight in the center so the neck cannot be wrapped.|Cabeza pegada al centro para que no te rodee el cuello.'],
+    ['defSub', 'Forehead on the shoulder|Frente pegada al hombro', 'Head tight, with no gap, so the neck cannot be wrapped.|Cabeza bien pegada, sin hueco, para que no te rodee el cuello.'],
     ['prepPos', 'Break the back angle|Quebrar la espalda', 'Pull the hips in and push the chest with the head to bend the opponent.|Traé la cadera y empujá el pecho con la cabeza para doblarlo.']],
   'clinch/bot': [
     ['esperar', 'Lean on the head|Apoyarse en la cabeza', 'Put your weight on the opponent\'s head and breathe.|Poné tu peso en la cabeza del rival y respirá.'],
@@ -42,14 +42,14 @@ const ACC = {
   'ga/bot': [
     ['hold', 'Long legs, keep distance|Piernas largas, mantener distancia', 'Feet on the hips and grips on the wrists: let the passer do the work.|Pies en la cadera y agarres en las muñecas: que trabaje el que pasa.'],
     ['defPos', 'Knees in, frames up|Rodillas adentro y marcos', 'Knees to the chest, hands on the shoulders, face the opponent.|Rodillas al pecho, manos en los hombros, siempre de frente.'],
-    ['prepPos', 'Win wrist and ankle|Ganar muñeca y tobillo', 'One hand on the wrist and the other on the heel: the base is broken.|Una mano en la muñeca y la otra en el talón: la base queda rota.'],
+    ['prepPos', 'Win both wrists|Ganar las dos muñecas', 'One hand on each wrist: without hands to post, the base is broken.|Una mano en cada muñeca: sin manos para apoyar, la base queda rota.'],
     ['prepSub', 'One arm in, one out|Un brazo adentro, otro afuera', 'Push one wrist to the belly, foot on the biceps of the other arm.|Empujá una muñeca a la panza y pie en el bíceps del otro brazo.'],
     ['defSub', 'Hide the heels, chin down|Esconder talones, mentón abajo', 'Bend the knees, heels under you and protect the neck when you sit up.|Rodillas flexionadas, talones debajo tuyo y cuidá el cuello al sentarte.']],
   'ga/top': [
     ['hold', 'Lean on the knees|Cargar el peso en las rodillas', 'Pin the shins down and rest your weight on them.|Clavá las canillas y descansá tu peso encima.'],
-    ['defPos', 'Hips back, free the feet|Cadera atrás y liberar los pies', 'Step out of the hooks and stay low.|Salí de los ganchos y quedate bajo.'],
+    ['defPos', 'Hands on the legs, keep the distance|Manos en las piernas y distancia', 'One hand on the knee and one on the shin, so the legs cannot hook you.|Una mano en la rodilla y otra en la canilla, para que las piernas no te enganchen.'],
     ['defSub', 'Elbows inside the knees|Codos por dentro de las rodillas', 'Never one arm in and one arm out.|Nunca un brazo adentro y otro afuera.'],
-    ['prepPos', 'Control both ankles|Controlar los dos tobillos', 'Grip the ankles and push the feet off your hips.|Agarrá los tobillos y sacá los pies de tu cadera.'],
+    ['prepPos', 'Control a leg|Controlar una pierna', 'Grip the shin and take that foot off your hips.|Agarrá la canilla y sacá ese pie de tu cadera.'],
     ['prepSub', 'Bait: let them sit up|Trampa: dejar que se siente', 'Give a little space so the head comes forward.|Dá un poco de espacio para que adelante la cabeza.']],
   'dlr/bot': [
     ['hold', 'Keep the hook stretched|Gancho estirado', 'Extend the legs: the opponent balances on one foot and gets tired.|Estirá las piernas: el rival queda en equilibrio en un pie y se cansa.'],
@@ -70,12 +70,12 @@ const ACC = {
   'mariposa/top': [
     ['hold', 'Heavy hips, wide knees|Cadera pesada, rodillas abiertas', 'Sit on the hooks and lean.|Sentate sobre los ganchos y cargá.'],
     ['defPos', 'Kill the underhook|Anular el brazo por debajo', 'Elbow closed and hand on the mat on the lifting side.|Codo cerrado y mano en el piso del lado que levanta.'],
-    ['defSub', 'Forehead on the chest|Frente en el pecho', 'No neck, no guillotine; knees on the mat, no legs.|Sin cuello no hay guillotina; rodillas al piso, sin piernas.'],
+    ['defSub', 'Chin down, hands on the biceps|Mentón abajo, manos en los bíceps', 'If the arms cannot close there is no guillotine; knees on the mat, no legs.|Si los brazos no pueden cerrarse no hay guillotina; rodillas al piso, sin piernas.'],
     ['prepPos', 'Lock the hands low|Cerrar las manos abajo', 'Body lock under the hips before moving the legs.|Candado bajo la cadera antes de mover las piernas.']],
   'media/bot': [
     ['hold', 'Lockdown and breathe|Trabar la pierna y respirar', 'Triangle the leg and stretch it: the top player works for nothing.|Hacé triángulo en la pierna y estirala: el de arriba trabaja gratis.'],
     ['defPos', 'Knee shield|Escudo de rodilla', 'Shin across the chest and hand on the biceps.|Canilla cruzada en el pecho y mano en el bíceps.'],
-    ['defSub', 'Elbows in, protect the neck|Codos adentro, cuidar el cuello', 'Hide the far arm and tuck the chin.|Escondé el brazo lejano y mentón abajo.'],
+    ['defSub', 'Frame and protect the neck|Hacer marco y cuidar el cuello', 'Hand against the shoulder and chin tucked: the arms cannot close around your neck.|Mano contra su hombro y mentón abajo: los brazos no pueden cerrarse en tu cuello.'],
     ['prepPos', 'Win the underhook|Ganar el brazo por debajo', 'Get on your side and the arm under the armpit.|Ponete de costado y el brazo bajo la axila.'],
     ['prepSub', 'Catch the wrist|Atrapar la muñeca', 'Two-on-one on the posted hand.|Las dos manos en la mano que apoya.']],
   'media/top': [
@@ -92,7 +92,7 @@ const ACC = {
     ['defSub', 'Head low, elbows closed|Cabeza baja, codos cerrados', 'No leg can pass over the head.|Ninguna pierna puede pasar sobre la cabeza.']],
   'cien/bot': [
     ['esperar', 'Survive and breathe|Aguantar y respirar', 'On your side, small breaths, wait for a mistake.|De costado, respiraciones cortas, esperá el error.'],
-    ['defSub', 'Arms inside, hand by the neck|Brazos adentro, mano en el cuello', 'Elbows on the ribs, one hand by the neck: no americana, no kimura, no choke.|Codos en las costillas y una mano en el cuello: ni americana, ni kimura, ni ahorque.'],
+    ['defSub', 'Arms inside, hand on the chest|Brazos adentro, mano en el pecho', 'Elbow in and one hand high on your chest, below the neck: no americana, no kimura, no choke.|Codo adentro y una mano arriba en tu pecho, bajo el cuello: ni americana, ni kimura, ni ahorque.'],
     ['defPos', 'Frames and knee up|Marcos y rodilla arriba', 'Forearm on the neck, hand on the hip, knee against their hip: no mount.|Antebrazo en el cuello, mano en la cadera y rodilla contra su cadera: sin montada.'],
     ['prepPos', 'Bridge and make space|Puente y hacer espacio', 'Bridge, land on your side and keep the frames.|Puente, caé de costado y mantené los marcos.']],
   'rodilla/top': [
@@ -110,7 +110,7 @@ const ACC = {
     ['hold', 'Chest on the chest, hips low|Pecho con pecho y cadera baja', 'Arms around the shoulders, slow pressure.|Brazos alrededor de los hombros, presión lenta.'],
     ['defPos', 'Follow the hips|Seguir la cadera', 'Knees wide, move with every turn.|Rodillas abiertas, movete con cada giro.'],
     ['prepSub', 'Pull the elbow off the ribs|Despegar el codo', 'Lift the arm and hug it.|Levantá el brazo y abrazalo.'],
-    ['prepPos', 'Kimura grip as a handle|Agarre de kimura como manija', 'Whoever holds the arm decides the direction.|El que tiene el brazo decide hacia dónde se va.']],
+    ['prepPos', 'The wrist as a handle|La muñeca como manija', 'Whoever holds the arm decides the direction.|El que tiene el brazo decide hacia dónde se va.']],
   'ns/bot': [
     ['esperar', 'Breathe to the side|Respirar de costado', 'Turn the face and open space for air.|Girá la cara y abrí espacio para el aire.'],
     ['defSub', 'Hands clasped, chin down|Manos juntas y mentón abajo', 'Hold your own arms and hide the neck.|Agarrate los brazos y escondé el cuello.'],
@@ -125,7 +125,7 @@ const ACC = {
   'montada/bot': [
     ['esperar', 'Close up and breathe|Cerrarse y respirar', 'Elbows in, slow breath, let them move first.|Codos adentro, respiración lenta, que se mueva el otro primero.'],
     ['defSub', 'Elbows in, hands on the neck|Codos adentro, manos en el cuello', 'Cross your hands on the neck and glue the elbows.|Cruzá las manos en el cuello y pegá los codos.'],
-    ['defPos', 'Stay flat on the hips, hold the knees|Frenar las rodillas', 'Elbows against the knees stop the high mount and the back.|Los codos contra las rodillas frenan la montada alta y la espalda.'],
+    ['defPos', 'Stop the leg from climbing|Frenar la pierna', 'A hand against the thigh stops the high mount and the back.|Una mano contra el muslo frena la montada alta y la espalda.'],
     ['prepPos', 'Trap an arm and a foot|Atrapar un brazo y un pie', 'Same side, before the bridge.|Del mismo lado, antes del puente.']],
   'espalda/top': [
     ['hold', 'Seatbelt and body triangle|Cinturón de seguridad y triángulo de cuerpo', 'Chest glued, legs squeeze the belly on every breath.|Pecho pegado, las piernas aprietan la panza en cada respiración.'],
@@ -141,7 +141,7 @@ const ACC = {
     ['hold', 'Hang your weight on the back|Colgar el peso en la espalda', 'Chest on the shoulder blades, on your toes.|Pecho en los omóplatos, en puntas de pie.'],
     ['defPos', 'Control the near hip|Controlar la cadera cercana', 'Arm around the waist and knee behind the thigh.|Brazo en la cintura y rodilla detrás del muslo.'],
     ['prepPos', 'Break the base|Romper la base', 'Pull the elbow and push the hip forward.|Tirá del codo y empujá la cadera hacia adelante.'],
-    ['prepSub', 'Dig under the chin|Entrar bajo el mentón', 'Lift the forehead and slide the hand to the neck.|Levantá la frente y llevá la mano al cuello.'],
+    ['prepSub', 'Hook the shoulder|Enganchar el hombro', 'Hand over the shoulder, next to the neck: from there it goes under the chin.|Mano por encima del hombro, al lado del cuello: de ahí entra bajo el mentón.'],
     ['defSub', 'Do not leave the hand|No dejar la mano', 'Hands clasped around the waist, elbows in: no kimura.|Manos juntas en la cintura, codos adentro: sin kimura.']],
   'tortuga/bot': [
     ['esperar', 'Tight ball|Bolita cerrada', 'Elbows on the knees and breathe.|Codos en las rodillas y respirá.'],
@@ -158,7 +158,7 @@ const ACC = {
     ['esperar', 'Hold the wrist and rest|Agarrar la muñeca y descansar', 'Control the choking hand and breathe.|Controlá la mano que ahorca y respirá.'],
     ['defSub', 'Chin down, fight the hands|Mentón abajo, pelear las manos', 'Two hands on the wrist under the neck.|Las dos manos en la muñeca bajo el cuello.'],
     ['defPos', 'Follow with the head|Seguirlo con la cabeza', 'Head up on the ribs, circle with the opponent.|Cabeza arriba en las costillas, girá con el rival.'],
-    ['prepPos', 'Reach a leg|Llegar a una pierna', 'Elbow in and hand behind the knee.|Codo adentro y mano detrás de la rodilla.']],
+    ['prepPos', 'Reach a leg|Llegar a una pierna', 'Elbow in and hand hooked on the thigh, just above the knee.|Codo adentro y mano enganchada en el muslo, justo arriba de la rodilla.']],
   'ashi/bot': [
     ['hold', 'Pinch the knees|Apretar las rodillas', 'Knees closed over the thigh and hips under the leg.|Rodillas cerradas sobre el muslo y cadera debajo de la pierna.'],
     ['defPos', 'Control the second leg|Controlar la segunda pierna', 'Grab the free ankle: no pass, no exit.|Agarrá el tobillo libre: ni pase ni salida.'],
