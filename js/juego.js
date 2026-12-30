@@ -138,7 +138,7 @@ let tweens = [];
 let golpeteo = null;   // { quien, t0 } la mano que golpea el piso al rendirse
 let reloj = performance.now();
 Simulador.sinAgarres = params.has('sinagarres');
-const sim = MJ ? new Simulador(luch) : null;
+let sim = MJ ? new Simulador(luch) : null;
 // Numbers on the grips, pictures of the destinations and the angle of the camera (agarres.js)
 const marcas = new Marcas(escena), fotos = new Fotos(renderer, personajes), video = MJ ? new Video(fotos) : null;
 let agarresDe = null, agarresAhora = [], quietos = 0, vistaMeta = null, vistaPos = '';
@@ -199,39 +199,98 @@ function planRodar(desde, destino, i, lado = 1, recoge = 1) {
 // While being taken down or swept, a person loses control of the body and falls with their own weight (0 = limp, 1 = full control)
 const CAIDA = new Set(['Takedown', 'Sweep']);
 const control = (t, i, k) => { const a = [1, 1]; if (t && CAIDA.has(t.tipo)) a[1 - i] = k < .15 ? 1 - k * 4.3 : k < .7 ? .35 : Math.min(1, .35 + (k - .7) * 2.2); return a; };
+conRuta.rumbo = rumbo;
 const NORMAL = { recoge: 1, lado: 1, arco: .12, rueda: 0 };
 function trayecto(desde, destino, c = NORMAL, quien = 0) {
   if (c.rueda) return planRodar(desde, destino, quien, c.lado, c.recoge);
   const fin = alinear(destino, desde);
   return { destino: fin, en: k => desde.map((e, i) => mezclar(e, fin[i], k, c.arco, c)) };
 }
-function animar(destino, dur = 1.2, arco = .12, camino = null, quien = 0, tec = null) {
+// The movements of a technique, one after another, the same for the match, the video and the tests: { dest(from), dur, arco, camino, tec, ruta, exacto }
+const claveRuta = (t, i, exito, pos) => t.id + '|' + pos + '|' + (exito ? 1 : 0) + (i && POSICIONES[pos].neutral ? '|1' : '');   // standing, the two fighters do not stand the same way
+function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)]) {
+  const pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ dest, dur, arco, camino, ...o }), aca = () => estPose(st.pos, st.top), dest = () => poseFinal(t, i, st.top) || aca();
+  for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);   // for example the level change of a takedown
+  if (exito) a(dest, t.claves.length ? 1.1 : 1.5, .14, t.camino, { tec: t, exacto: true });
+  else {
+    const r = resultado(t, i, false, st), mueve = r.pos !== st.pos || r.top !== st.top;
+    if (!t.claves.length) a(e => { const d = alinear(dest(), e), f = rutas && rutas[0] && rutas[0].f || (t.a === 'SUB' ? .6 : .45); return e.map((x, k) => mezclar(x, d[k], f, 0)); }, .8, .1);
+    a(() => estPose(r.pos, r.top), mueve ? 1.3 : .9, .1, mueve ? t.caminoF : null, { exacto: true });
+  }
+  if (rutas && rutas.length > pasos.length) { pasos[pasos.length - 1].exacto = false; pasos.push({ dest: e => e, dur: 1.2, arco: 0, camino: null, exacto: true }); }   // in two times: first make space, then go in
+  if (rutas) pasos.forEach((p, k) => { const g = rutas[k]; if (!g) return; if (g.m) p.ruta = g; if (g.d) p.dur *= g.d; if (g.c) p.camino = { recoge: g.c[0], lado: g.c[1], arco: g.c[2], rueda: g.c[3] }; });
+  return pasos;
+}
+function planDe(p, desde, quien) { const pl = trayecto(desde, p.dest(desde), p.camino || { ...NORMAL, arco: p.arco }, quien); return { destino: pl.destino, en: conRuta(pl.en, p.ruta, quien) }; }
+// All the steps go in the queue at once, so that nothing happens between one and the next, exactly as when the route was tested
+async function hacer(pasos, quien) { await arrancar(); let fin; for (const p of pasos) { const desde = tweens.length ? tweens[tweens.length - 1].destino : actual; fin = animar(p.dest(desde), p.dur, p.arco, p.camino, quien, p.tec, p.ruta, !!p.exacto); } await fin; }
+function animar(destino, dur = 1.2, arco = .12, camino = null, quien = 0, tec = null, ruta = null, llega = null) {
   if (AUTO) { actual = alinear(destino, actual).map(copiarEst); return Promise.resolve(); }
   const plan = trayecto(tweens.length ? tweens[tweens.length - 1].destino : actual, destino, camino || { ...NORMAL, arco }, quien);
-  return new Promise(res => tweens.push({ destino: plan.destino, en: plan.en, t: 0, dur: dur / ajustes.vel, res, ayuda: k => control(tec, quien, k) }));
+  return new Promise(res => tweens.push({ destino: plan.destino, en: conRuta(plan.en, ruta, quien), t: 0, dur, res, llega: llega ?? exacto(plan.destino), ayuda: k => control(tec, quien, k) }));
 }
 const esperar = ms => new Promise(r => setTimeout(r, AUTO ? 0 : ms / ajustes.vel));
 function intermedio(destino, k) { const d = alinear(destino, actual); return actual.map((e, i) => mezclar(e, d[i], k, 0)); }
+
+// Somebody is still tangled after arriving: open the position and go in again. If no way out is found, the picture cuts to the position, as in a video.
+let rescate = null;
+function destrabar(dt) {
+  if (!sim || tweens.length || !sim.trabado || !exacto(actual)) { if (tweens.length && !(rescate && rescate.va)) rescate = null; if (rescate && rescate.va && !tweens.length && sim.tLlega > .5) rescate = null; return; }
+  if (!rescate) { fotos.preparar(); if (!destrabar.sim) destrabar.sim = new Simulador(fotos.l); rescate = { it: buscarSalida(actual, sim, destrabar.sim, fotos.l), antes: sim.lejos(referencias(actual)) }; }
+  if (rescate.va) { cortar(); rescate = null; return; }
+  const fin = performance.now() + Math.max(10, dt * 450); let r; do r = rescate.it.next(); while (!r.done && performance.now() < fin);
+  if (!r.done) return;
+  const m = r.value;
+  if (!m || m.lejos > 1) { cortar(); rescate = null; return; }
+  rescate.va = true; const est = actual.map(copiarEst);
+  tweens.push({ destino: est, en: conRuta(() => est.map(copiarEst), m.g, m.g.quien), t: 0, dur: m.dur, res: () => {}, llega: true, ayuda: () => [1, 1] });
+}
+function cortar() {
+  const c = renderer.domElement; c.style.transition = 'none'; c.style.opacity = .1; requestAnimationFrame(() => { c.style.transition = 'opacity .35s'; c.style.opacity = 1; });
+  const e = actual.map(copiarEst); luch.forEach((L, i) => L.aplicar(e[i])); sim.construir(luch); sim.colocar(referencias(e));
+}
+const desenredado = () => new Promise(res => { const n = performance.now(), v = () => !AUTO && sim && performance.now() - n < 9000 && (rescate || sim.trabado) ? setTimeout(v, 60) : res(); v(); });
+
+// Every movement starts from the settled position, the same start with which its route was tested: a second simulator settles there and the bodies glide the last centimetres.
+let desliz = null, simB = null, acum = 0;
+function arrancar() {
+  if (AUTO || !sim || tweens.length || !exacto(actual)) return Promise.resolve();
+  const viejo = sim, q0 = Float64Array.from(viejo.d.qpos); sim = simB || new Simulador(luch); if (simB) sim.construir(luch);
+  asentada(actual); simB = viejo; acum = 0;
+  return new Promise(res => { desliz = { viejo, q0, k: 0, res }; });
+}
+function asentada(est) { for (let n = 0; n < 20; n++) pasoFijo(est, false, [1, 1]); }
+function pasoFijo(est, llega, ay) { const e = est.map(copiarEst), J = resolverContactos(e, luch); luch.forEach((L, i) => L.aplicar(e[i], J[i])); sim.llega = llega; const refs = referencias(est); sim.paso(refs, .02, ay); return refs; }
+function deslizar(dt) {
+  const { viejo, q0 } = desliz, q1 = sim.d.qpos, q = viejo.d.qpos, k = desliz.k = Math.min(1, desliz.k + dt / .2), w = k * k * (3 - 2 * k), raices = sim.F.map(f => f.raiz);
+  const sg = raices.map(r => [3, 4, 5, 6].reduce((a, n) => a + q0[r + n] * q1[r + n], 0) < 0 ? -1 : 1);
+  for (let n = 0; n < q0.length; n++) { const g = raices.findIndex(r => n >= r + 3 && n <= r + 6), z = g >= 0 ? sg[g] : 1; q[n] = q0[n] * z * (1 - w) + q1[n] * w; }
+  MJ.mj_normalizeQuat?.(viejo.m, viejo.d.qpos); MJ.mj_kinematics(viejo.m, viejo.d); viejo.dibujar();
+  if (k >= 1) { const { res } = desliz; desliz = null; res(); }
+}
 
 let ayuda = [1, 1], zoomManual = false;
 renderer.domElement.addEventListener('wheel', () => { zoomManual = true; }, { passive: true });
 renderer.domElement.addEventListener('touchstart', e => { if (e.touches.length > 1) zoomManual = true; }, { passive: true });
 function bucle() {
   if (!tweens.length) ayuda = [1, 1];
-  if (sim) sim.llega = exacto(actual) || (tweens.length === 1 && tweens[0].t > .85 && exacto(tweens[0].destino));
   const ahora = performance.now();
   const dt = Math.min(.05, (ahora - reloj) / 1000); reloj = ahora;
-  if (tweens.length) {
-    const tw = tweens[0];
-    tw.t += dt / tw.dur;
-    const k = Math.min(1, tw.t);
-    actual = tw.en(k); ayuda = tw.ayuda(k);
-    if (k >= 1) { actual = tw.destino.map(copiarEst); tweens.shift(); tw.res(); }
+  let movio = false;
+  if (desliz) { deslizar(dt); movio = true; }
+  else if (tweens.length) {   // fixed steps of 1/50 s: the movement is the same on every device and at every speed
+    movio = !!sim; acum += dt * ajustes.vel;
+    while (acum >= .02 - 1e-9 && tweens.length) {
+      acum -= .02; const tw = tweens[0], k = Math.min(1, tw.t / tw.dur); actual = tw.en(k); ayuda = tw.ayuda(k);
+      if (sim) pasoFijo(actual, k > .85 && tw.llega, ayuda);
+      tw.t += .02; if (tw.t >= tw.dur) { actual = tw.destino.map(copiarEst); tweens.shift(); tw.res(); }
+    }
+    if (sim) sim.dibujar();
   }
   const tiempo = ahora / 1000;
-  const viendo = video && video.abierto && !tweens.length;   // while a video plays, the match rests
+  const viendo = video && video.abierto && !tweens.length && !movio;   // while a video plays, the match rests
   const cmd = [];
-  if (!viendo) for (let i = 0; i < 2; i++) {
+  if (!viendo && !movio) for (let i = 0; i < 2; i++) {
     const e = copiarEst(actual[i]);
     e.col[0] += Math.sin(tiempo * 1.7 + i * 2) * 1.6;           // respiración
     e.cue[1] += Math.sin(tiempo * .6 + i) * 3;
@@ -242,8 +301,8 @@ function bucle() {
     }
     cmd.push(sim ? e : copiarEst(inercia[i].paso(e, dt, personajes[i].peso)));
   }
-  if (!viendo) { const J = resolverContactos(cmd, luch); for (let i = 0; i < 2; i++) luch[i].aplicar(cmd[i], J[i]); }
-  if (sim && !viendo) { sim.paso(referencias(cmd), dt, ayuda); sim.dibujar(); }
+  if (!viendo && !movio) { const J = resolverContactos(cmd, luch); for (let i = 0; i < 2; i++) luch[i].aplicar(cmd[i], J[i]); }
+  if (sim && !viendo && !movio) { sim.llega = exacto(actual); sim.paso(referencias(cmd), dt, ayuda); sim.dibujar(); destrabar(dt); }
   // La cámara sigue suavemente el centro de los dos cuerpos
   const centro = luch[0].B.Spine2.getWorldPosition(V3()).add(luch[1].B.Spine2.getWorldPosition(V3())).multiplyScalar(.5);
   centro.y = Math.max(.25, Math.min(1, centro.y * .8));
@@ -257,7 +316,7 @@ function bucle() {
     const cabe = Math.min(4.6, Math.max(quiere, L * Math.min(1.5, borde / .68)));
     camara.position.copy(controles.target).addScaledVector(d, 1 + (cabe / L - 1) * .03);
   }
-  quietos = tweens.length ? 0 : quietos + dt;
+  quietos = tweens.length || desliz ? 0 : quietos + dt;
   girarCamara(dt);
   controles.update();
   encuadre();
@@ -304,68 +363,35 @@ if (RESOLVIENDO) { window.LAB = { luch, sim, estPose, camara, renderer, escena, 
 // Who plays the "top" role in the final pose of a submission
 const topDe = (t, i, top) => top != null ? top : t.ataca === 'B' ? 1 - i : i;
 const poseFinal = (t, i, top) => t.a === 'SUB' ? (t.anim ? estPose(t.anim, topDe(t, i, top)) : null) : estPose(t.a, resultado(t, i, true, { pos: t.desde[0], top }).top);
-// ---------- Batch test: ?lote=1 (or ids) simulates techniques and logs the numbers; ?busca=1 also tries every way to move ----------
-if (params.has('lote') || params.has('busca') || params.has('cadena')) {
+// ---------- Batch test ----------
+if (params.has('cadena')) {
   const plantar = est => { const e = est.map(copiarEst), J = resolverContactos(e, luch); luch.forEach((L, i) => L.aplicar(e[i], J[i])); return referencias(e); };
-  const correr = (pl, dur, extra, tec, quien) => { for (let t = 0; t < dur + extra; t += .02) { const k = Math.min(1, t / dur); sim.llega = k > .85 && exacto(pl.destino || pl.en(1)); sim.paso(plantar(pl.en(k)), .02, control(tec, quien, k)); if (params.has('traza') && Math.round(t / .02) % 10 === 0) { const [I, pp] = params.get('traza').split(','), i = +I, l = pp.slice(-1), r = plantar(pl.en(k))[i], f = sim.F[i], q = sim.d.qpos;
-      console.log('T', t.toFixed(1), sim.llega, 'pie', (100 * r.X[pp].distanceTo(sim.posicion(i, pp))).toFixed(0), 'rod', (100 * r.X['pierna' + l].distanceTo(sim.posicion(i, 'pierna' + l))).toFixed(0), 'pel', (100 * r.X.pelvis.distanceTo(sim.posicion(i, 'pelvis'))).toFixed(0), 'dq', (r.Q.pelvis.angleTo(sim.marcoSim(f.cuerpo.pelvis).q) / DEG).toFixed(0), 'libre', sim.traba[i][pp].libre.toFixed(1), 'mano', sim.agarrados, Object.keys(r.a).filter(n => new RegExp('(cadera|rodilla|tobillo)' + l).test(n)).map(n => n.replace('cadera', 'c').replace('rodilla', 'r') + ' ' + (r.a[n] / DEG).toFixed(0) + '/' + (q[f.q[n]] / DEG).toFixed(0)).join(' '), 'ref', r.X[pp].toArray().map(v => v.toFixed(2)).join(), 'sim', sim.posicion(i, pp).toArray().map(v => v.toFixed(2)).join()); } } return pl.destino; };
-  const FALLA = params.has('fallas');   // ?busca=1&fallas: search how a failed attempt lands
-  const probar = (t, c, v = 0) => {
-    const pos = t.desde[0], top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1);
-    sim.construir(luch);
-    let e = estPose(pos, top === null ? 0 : top);
-    // v: imperfect starts (bodies shifted, hands and feet out of place), as in a real match
-    if (v) { const z = k => .09 * Math.sin(k * 12.9 + v * 78.2); e = e.map((x, i) => { const o = copiarEst(x); o.p.x += z(i); o.p.z += z(i + 3); o.p.y += .03; for (const [n, k] of ['mi', 'md', 'pi', 'pd'].entries()) { o.obj[k].x += z(i * 4 + n) * 1.6; o.obj[k].z += z(i * 4 + n + 9) * 1.6; } return o; }); }
-    correr({ en: () => e }, .7, 0); sim.libre = 0;
-    for (const k of t.claves) e = correr(trayecto(e, estPose(k, POSES[k].A ? 0 : top), undefined, 0), .75, 0);
-    const dest = poseFinal(t, 0, top) || e;
-    if (FALLA) { const d = alinear(dest, e), m = e.map((x, j) => mezclar(x, d[j], .45, 0)), f = resultado(t, 0, false, { pos, top }); if (!t.claves.length) e = correr(trayecto(e, m), .8, 0); e = correr(trayecto(e, estPose(f.pos, f.top), c, 0), 1.3, .8); }
-    else e = correr(trayecto(e, dest, c, 0), 1.5, 1.3, t, 0);
-    const r = plantar(e);
-    return { nota: sim.nota(r), txt: pos + '>' + (t.anim || t.a) + ' libre ' + sim.libre.toFixed(1) + ' ' + sim.medir(r) };
-  };
-  if (params.has('cadena')) {   // ?cadena=N: N techniques in a row, successes and failures, nothing is reset in between
+  const correr = (pl, dur, extra, tec, quien) => { for (let t = 0; t < dur + extra; t += .02) { const k = Math.min(1, t / dur); sim.llega = k > .85 && exacto(pl.destino || pl.en(1)); sim.paso(plantar(pl.en(k)), .02, control(tec, quien, k)); } return pl.destino; };
+  {   // ?cadena=N: N techniques in a row, successes and failures, nothing is reset in between
     let sem = +(params.get('semilla') || 7); const azar = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     let e = estPose('pie', 0), st = { pos: 'pie', top: null }, i = 0; sim.construir(luch); correr({ en: () => e }, .5, 0);
-    const suma = [], peores = [];
+    const suma = [], peores = [], probadas = []; let trabados = 0, cortes = 0, sim2 = null; Simulador.vigilar = true; let cruceMax = 0;
     for (let n = 0; n < +params.get('cadena'); n++) {
       const rol = POSICIONES[st.pos].neutral ? 'n' : st.top === i ? 'top' : 'bot', ops = TECNICAS.filter(t => !t.clase && t.desde.includes(st.pos) && t.rol === rol);
       const t = ops[Math.floor(azar() * ops.length)], exito = azar() < .6;
       let r = resultado(t, i, exito, st);
-      const ok = poseFinal(t, i, st.top) || e;
-      sim.libre = 0;
-      if (exito) e = correr(trayecto(e, ok, t.camino, i), 1.5, 1.2, t, i);
-      else { const d = alinear(ok, e), m = e.map((x, j) => mezclar(x, d[j], .45, 0)); e = correr(trayecto(e, m), .8, 0); e = correr(trayecto(e, estPose(r.pos, r.top), r.pos !== st.pos || r.top !== st.top ? t.caminoF : undefined, i), 1.3, 1.2); }
+      { sim.construir(luch); asentada(e); }
+      for (const p of pasosDe(t, i, exito, st)) e = correr(planDe(p, e, i), p.dur, p.exacto ? 1 : 0, p.tec, i);
+      if (sim.lejos(plantar(e)) > 1) {
+        trabados++; fotos.preparar(); sim2 = sim2 || new Simulador(fotos.l); const it = buscarSalida(e, sim, sim2, fotos.l); let r; do r = it.next(); while (!r.done); const m = r.value; probadas.push(m.lejos.toFixed(2));
+        const est = e; if (m.lejos <= 1) correr({ destino: est, en: conRuta(() => est.map(copiarEst), m.g, m.g.quien) }, m.dur, .7);
+        if (sim.lejos(plantar(e)) > 1) { cortes++; peores.push(`corte ${n} ${st.pos}/${st.top} ${t.id}/${i} ${exito ? 'ok' : 'falla'}`); const q = plantar(e); sim.construir(luch); sim.colocar(q); }
+      }
       const nota = sim.nota(plantar(e)); suma.push(nota);
-      const linea = `${n} ${st.pos}/${st.top} ${t.id}/${i} ${exito ? 'ok' : 'falla'} > ${r.sub ? 'SUB' : r.pos} nota ${nota.toFixed(0)} libre ${sim.libre.toFixed(1)} ${sim.medir(plantar(e))}`;
+      const linea = `${n} ${st.pos}/${st.top} ${t.id}/${i} ${exito ? 'ok' : 'falla'} > ${r.sub ? 'SUB' : r.pos} nota ${nota.toFixed(0)} ${sim.medir(plantar(e))}`; if (sim.cruce) { cruceMax = Math.max(cruceMax, sim.cruce.max); sim.pares = sim.cruce = null; }
       if (nota > 60) peores.push(linea);
       if (r.sub) { r = { pos: 'pie', top: null }; e = correr(trayecto(e, estPose('pie', 0)), 1.5, .8); }
       st = r; i = 1 - i;
     }
     suma.sort((a, b) => a - b); peores.slice(0, 40).forEach(l => console.log('PEOR', l));
-    console.log('CADENA mediana', suma[suma.length >> 1].toFixed(0), 'p90', suma[Math.floor(suma.length * .9)].toFixed(0), 'max', suma[suma.length - 1].toFixed(0), 'malas', suma.filter(x => x > 60).length, 'de', suma.length, 'reinicios', sim.fallas || 0);
+    console.log('CADENA mediana', suma[suma.length >> 1].toFixed(0), 'p90', suma[Math.floor(suma.length * .9)].toFixed(0), 'max', suma[suma.length - 1].toFixed(0), 'malas', suma.filter(x => x > 60).length, 'de', suma.length, 'reinicios', sim.fallas || 0, '| trabados', trabados, 'cortes', cortes, 'cruce max', (cruceMax * 100).toFixed(1) + 'cm', probadas.join());
     console.log('LISTO'); return;
   }
-  const solo = params.get('lote') || params.get('busca');
-  const pausa = () => new Promise(r => setTimeout(r));
-  (async () => {
-    for (const t of TECNICAS) {
-      if (t.clase) continue;
-      if (solo !== '1' && !solo.split(',').includes(t.id)) continue;
-      if (FALLA && (!t.fallo || t.fallo.a === t.desde[0])) continue;
-      if (params.has('lote')) { const r = probar(t, FALLA ? t.caminoF : t.camino); console.log('LOTE', t.id, r.txt, '| nota', r.nota.toFixed(0)); await pausa(); continue; }
-      let mejor = null;
-      const cambia = FALLA ? !POSICIONES[t.desde[0]].neutral && (t.rol === 'bot') === (t.fallo.up === 'yo') : !POSICIONES[t.desde[0]].neutral && t.a !== 'SUB' && !POSICIONES[t.a].neutral && (t.rol === 'bot') === (t.up === 'yo');
-      for (const rueda of cambia ? [0, 1] : [0]) for (const recoge of [1, 0, .5]) for (const lado of [1, -1]) for (const arco of rueda ? [.14] : [.14, .3]) {
-        const cc = { rueda, recoge, lado, arco }, r = probar(t, cc);
-        if (!mejor || r.nota < mejor.nota * 2.2 + 20) { const a = probar(t, cc, 1), b = probar(t, cc, 2); r.nota = (r.nota + a.nota + b.nota + Math.max(r.nota, a.nota, b.nota)) / 4; }
-        if (!mejor || r.nota < mejor.nota - 1) mejor = { ...r, c: [recoge, lado, arco, rueda] };
-      }
-      console.log('CAMINO', `  ${t.id}: ${JSON.stringify(mejor.c)},`); console.log('LOTE', t.id, mejor.txt, '| nota', mejor.nota.toFixed(0)); await pausa();
-    }
-    console.log('LISTO');
-  })();
-  return;
 }
 
 // ---------- Match state ----------
@@ -394,7 +420,7 @@ function pintarPractica() {
 
 let inicioPelea = null;
 function nuevoCombate(desde = null) {
-  tweens = []; golpeteo = null;
+  tweens = []; desliz = null; rescate = null; golpeteo = null;
   if (sim && !AUTO) { actual = estPose('pie', 0); sim.listo = false; }
   estado = { pos: 'pie', top: null, en: [100, 100], marca: [0, 0], quieto: [0, 0], turno: 0, activo: 0, pts: [0, 0], fin: false, dec: { total: 0, mejor: 0, buenas: 0 }, hist: [], lecciones: [], log: [] };
   inicioPelea = desde; if (desde) { estado.pos = desde.pos; estado.top = desde.top; }
@@ -548,17 +574,9 @@ function contactosDe(D) {
 function ponerVideo() {
   if (!video) { document.querySelector('.vid').style.display = 'none'; return; }
   const { t, i, st, exito } = ficha, ini = estPose(st.pos, st.top), pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ plan: e => trayecto(e, dest(e), camino || { ...NORMAL, arco }, i), dur, extra: 0, ...o });
-  const vuelve = () => estPose(st.pos, st.top);
   if (t.clase) a(e => gesto(t, i, e, st), .8, 0, null, { extra: 1 });
   else {
-    const D = destinoEn(t, i, true, st), dest = () => D ? estPose(D.clave, D.top) : vuelve();
-    for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);
-    if (exito) a(dest, t.claves.length ? 1.1 : 1.5, .14, t.camino, { tec: t, exacto: true, extra: 1.2 });
-    else {
-      const r = resultado(t, i, false, st), mueve = r.pos !== st.pos || r.top !== st.top;
-      if (!t.claves.length) a(e => { const d = alinear(dest(), e); return e.map((x, k) => mezclar(x, d[k], t.a === 'SUB' ? .6 : .45, 0)); }, .8, .1);
-      a(() => estPose(r.pos, r.top), mueve ? 1.3 : .9, .1, mueve ? t.caminoF : null, { exacto: true, extra: 1.2 });
-    }
+    for (const p of pasosDe(t, i, exito, st)) pasos.push({ plan: e => planDe(p, e, i), dur: p.dur, extra: p.exacto ? 1.2 : 0, tec: p.tec, exacto: p.exacto });
   }
   const fin = t.clase ? null : destinoEn(t, i, exito, st);
   video.contactos = fin && POSTURAS[fin.clave] ? contactosDe(fin) : null;
@@ -744,7 +762,7 @@ async function jugar(i, t) {
   const exito = Math.random() < p;
   if (AUTO) console.log('JUGADA', estado.turno, i, t.id, exito);
   const sig = siguiente(t, i, exito, estado, personajes), falta = multa(t, i, estado), antes = [...estado.en];
-  repintarPanel = () => panelEstado('accion', iconoTipo(t.tipo), `${nomF(i)}: ${nomT(t)}…`); repintarPanel();
+  repintarPanel = () => panelEstado('accion', iconoTipo(t.tipo), `${nomF(i)}: ${nomT(t)}…`); repintarPanel(); await desenredado();
   const icLog = iconoTipo(t.tipo, 'ict chico'), coach = [];
   if (ev && !exito) coach.push(['porque', porQueFallo(i, t, p)]);
   if (ev) coach.push(['coach', explicar(i, t, ev)]);
@@ -755,7 +773,7 @@ async function jugar(i, t) {
   const anotar = () => { for (const [k, h] of coach) log(h, 'coach', icono(ICC[k])); estado.hist.push({ i, t: t.id, exito }); };
 
   if (sig.sub) {
-    await animar(poseFinal(t, i, estado.top) || actual, 1.5, .1, t.camino, i);
+    await hacer(pasosDe(t, i, true, estado), i);
     golpeteo = { quien: 1 - i, t0: performance.now() / 1000 };
     estado.en = sig.en; actualizarMarcador();
     log(() => `<b>${nomF(i)}</b>: ${nomT(t)} <span class="chip bien">TAP</span> ${tr(`${nomF(1 - i)} taps out!`, `¡${nomF(1 - i)} se rinde!`)}`, '', icLog);
@@ -772,13 +790,7 @@ async function jugar(i, t) {
     if (exito) { await animar(g, .8, 0); await esperar(250); }
     else { await animar(actual.map((e, k) => mezclar(e, g[k], .5, 0)), .5, 0); await animar(estPose(estado.pos, estado.top), .5, 0); }
   } else {
-    const destino = poseFinal(t, i, estado.top) || actual;
-    for (const k of t.claves) await animar(estPose(k, POSES[k].A ? i : estado.top), .75, .06, null, i);   // for example the level change of a takedown
-    if (exito) await animar(destino, t.claves.length ? 1.1 : 1.5, .14, t.camino, i, t);
-    else {
-      if (!t.claves.length) await animar(intermedio(destino, t.a === 'SUB' ? .6 : .45), .8, .1);
-      await animar(estPose(sig.pos, sig.top), movido ? 1.3 : .9, .1, movido ? t.caminoF : null, i);
-    }
+    await hacer(pasosDe(t, i, exito, estado), i);
   }
   if (exito) estado.pts[i] += t.pts;
   estado.pts[1 - i] += falta;
@@ -926,13 +938,53 @@ $('bAjOk').onclick = () => {
 };
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mFin') cerrar(m.id); }));
 
-if (params.has('videos')) {   // test: ?videos=n/m simulates the videos of one part of the techniques and logs how well each one ends
+if (params.has('tira')) {   // ?tira=technique|position|1|0 (works, who): the video as a strip of pictures in window.TIRA
+  nuevoCombate(); const [id, pos, ok, yo] = params.get('tira').split('|'), t = TECNICAS.find(t => t.id === id), top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1;
+  ficha = { t, i: +(yo || 0), st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok === '1' }; pintarFicha(); abrir('mTec'); ponerVideo(); video.grabar(1e9);
+  const N = +(params.get('n') || 12), c = document.createElement('canvas'), W = 420, H = 320; c.width = W * 6; c.height = H * Math.ceil(N / 6); video.c.width = W; video.c.height = H;
+  for (let j = 0; j < N; j++) { video.ir(j / (N - 1) * .8); video.cuadro(0); c.getContext('2d').drawImage(video.c, j % 6 * W, (j / 6 | 0) * H); }
+  window.TIRA = c.toDataURL('image/jpeg', .9); console.log('LISTO', id, video.corte); return;
+}
+if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way around the other body for every technique that does not arrive well (contacts always on)
+  nuevoCombate();
+  const [n, m] = params.get('rutas').split('/').map(Number), N = +(params.get('pruebas') || 60), TOPE = +(params.get('tope') || 18), solo = params.get('ids'), azar = azarDe(+(params.get('semilla') || 11));
+  const { de } = azar, F = fotos; F.preparar(); const L = F.l, S = new Simulador(L);
+  const probar = (t, st, ok, rutas, v, yo = 0) => {
+    S.construir(L); let e = estPose(st.pos, st.top);
+    const paso = (est, llega, ay) => { const c = est.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(est.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.llega = llega; const r = L.map((l, i) => S.referencia(l, est[i])); S.paso(r, .02, ay); return r; };
+    let e0 = e; if (v) { const z = k => .05 * Math.sin(k * 12.9 + v * 78.2); e0 = e.map((x, i) => { const o = copiarEst(x); o.p.x += z(i); o.p.z += z(i + 3); return o; }); }
+    for (let q = 0; q < .4; q += .02) paso(e0, false, [1, 1]);
+    let r; for (const p of pasosDe(t, yo, ok, st, rutas)) { const pl = planDe(p, e, yo), D = p.dur + (p.exacto ? 1 : 0); for (let q = 0; q < D; q += .02) { const k = Math.min(1, q / p.dur); r = paso(pl.en(k), k > .85 && !!p.exacto, control(p.tec, yo, k)); } e = pl.destino; }
+    return S.nota(r) + 50 * Math.max(0, S.lejos(r) - .85);
+  };
+  const gen = () => rutaAlAzar(azar);
+  const muta = g => { const o = { ...g }, q = gen(); for (const k of ['s', 'r', 'y', 'a', 'b', 'd']) if (azar() < .22) o[k] = q[k]; if (azar() < .75) { const x = [...o.m]; for (let j = 0; j < 1 + azar() * 2; j++) { const c = Math.floor(azar() * 8); x[c] = azar() < .3 ? '0' : q.m[c]; } o.m = x.join(''); } if (azar() < .12) o.c = [de([0, .5, 1]), de([1, -1]), de([.14, .3]), 0]; return o; };
+  const feo = R => (R || []).reduce((z, g) => z + (g ? g.s * 5 + Math.abs(g.y) * 5 + [...g.m].filter(x => x > 0).length * .5 + (g.d - 1) * 4 : 0), 0);
+  (async () => { let k = 0;
+    for (const t of TECNICAS) for (const pos of t.clase ? [] : t.desde) for (const yo of POSICIONES[pos].neutral ? [0, 1] : [0]) for (const ok of [true, false]) {
+      const id = claveRuta(t, yo, ok, pos); if (solo ? !solo.split(',').includes(id) : false) continue; if (k++ % m !== n) continue;
+      const st = { pos, top: POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, np0 = pasosDe(t, yo, ok, st, null).length; let np = np0;
+      const nota = R => { const x = probar(t, st, ok, R, 0, yo); if (x > mejor.n * 1.5 + 8) return x; const y = probar(t, st, ok, R, 1, yo); return (x + y + Math.max(x, y)) / 3; };
+      let mejor = { n: 1e9, c: 1e9, R: null }; const ya = RUTAS[id] || null, n0 = nota(ya); mejor = { n: n0, c: n0 + feo(ya), R: ya }; let hechas = 0;
+      if (params.has('dos') && n0 > TOPE && (!ya || ya.length === np)) { np++; }
+      if (n0 > TOPE) for (; hechas < N && mejor.n > TOPE * .6; hechas++) {
+        let R; if (hechas < N * .4 || !mejor.R) { R = Array(np).fill(null); if (mejor.R) mejor.R.slice(0, np).forEach((g, j) => { R[j] = g; }); R[np - 1] = gen(); if (np > np0 && azar() < .4) R[np0 - 1] = gen(); if (np0 > 1 && azar() < .5) R[0] = { ...gen(), ...(ok ? {} : { f: de([.15, .3, .45]) }) }; }
+        else { R = mejor.R.map(g => g && { ...g }); while (R.length < np) R.push(gen()); const j = np > 1 && azar() < .4 ? Math.floor(azar() * (np - 1)) : np - 1; R[j] = R[j] ? muta(R[j]) : gen(); if (np0 > 1 && azar() < .1) R[0] = null; }
+        const x = nota(R), c = x + feo(R); if (c < mejor.c) mejor = { n: x, c, R };
+        if (hechas % 5 === 0) await new Promise(r => setTimeout(r));
+      }
+      console.log('RUTA', id, mejor.n.toFixed(0), n0.toFixed(0), hechas, JSON.stringify(mejor.R).replace(/"/g, "'")); await new Promise(r => setTimeout(r));
+    }
+    console.log('LISTO'); })();
+  return;
+}
+if (params.has('videos')) { Simulador.vigilar = true;   // test: ?videos=n/m simulates the videos of one part of the techniques and logs how well each one ends
   nuevoCombate(); const [n, m] = params.get('videos').split('/').map(Number); let k = 0;
-  for (const t of TECNICAS) for (const pos of t.desde) for (const ok of t.clase ? [true] : [true, false]) {
+  for (const t of TECNICAS) for (const pos of t.desde) for (const yo of POSICIONES[pos].neutral ? [0, 1] : [0]) for (const ok of t.clase ? [true] : [true, false]) {
     if (k++ % m !== n) continue;
-    const top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1); ficha = { t, i: 0, st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok }; pintarFicha();
+    const top = POSICIONES[pos].neutral ? null : (t.rol === 'top' ? 0 : 1); ficha = { t, i: yo, st: { pos, top, en: [100, 100], marca: [0, 0], quieto: [0, 0] }, exito: ok }; pintarFicha();
     ponerVideo(); video.grabar(1e9); const S = video.sim; S.llega = true;
-    const est = video.est, e = est.map(copiarEst); fotos.l.forEach((l, i) => l.aplicar(e[i])); console.log('VIDEO', t.id, pos, ok, 'nota', S.nota(fotos.l.map((l, i) => S.referencia(l, est[i]))).toFixed(0), 'cuadros', video.cuadros.length);
+    const est = video.est, e = est.map(copiarEst); fotos.l.forEach((l, i) => l.aplicar(e[i])); console.log('VIDEO', t.id, pos + (yo ? '/1' : ''), ok, video.corte ? 'CORTE' : '', 'nota', S.nota(fotos.l.map((l, i) => S.referencia(l, est[i]))).toFixed(0), 'cuadros', video.cuadros.length, S.cruces);
   }
   console.log('LISTO'); return;
 }

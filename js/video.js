@@ -9,8 +9,8 @@ class Video {
     this.cerrar(); this.f.preparar();
     const L = this.f.l;
     if (!this.sim || this.firma !== this.f.firma) { if (this.sim) this.sim.liberar(); this.sim = new Simulador(L); this.firma = this.f.firma; } else this.sim.construir(L);
-    Object.assign(this, { c, ctx: c.getContext('2d'), cuadros: [], t: 0, pausa: false, quien, listo: false, partes: [...partes], est: inicio, paso_: null, az: 0, espera: 0 });
-    this.enSim = 0; this.empezar({ plan: e => ({ en: () => e, destino: e }), dur: .3, extra: .1, quieto: true });
+    Object.assign(this, { c, ctx: c.getContext('2d'), cuadros: [], corte: false, t: 0, pausa: false, quien, listo: false, partes: [...partes], est: inicio, paso_: null, az: 0, espera: 0 });
+    this.enSim = 0; this.empezar({ plan: e => ({ en: () => e, destino: e }), dur: .4, extra: 0, quieto: true });
     this.marcas = this.marcas || new Marcas(this.f.esc);
     c.onpointerdown = e => { this.arr = e.clientX; c.setPointerCapture(e.pointerId); }; c.onpointermove = e => { if (this.arr == null) return; this.az -= (e.clientX - this.arr) * .012; this.arr = e.clientX; }; c.onpointerup = c.onpointercancel = () => { this.arr = null; };
   }
@@ -24,10 +24,12 @@ class Video {
       const p = this.p, k = Math.min(1, this.tp / p.dur), est = this.plan.en(k), e = est.map(copiarEst), J = resolverContactos(e, L);
       L.forEach((l, i) => l.aplicar(e[i], J[i]));
       S.ponerEnlaces(est.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w }))));
-      S.llega = !p.quieto && k > .85 && !!p.exacto; S.paso(L.map((l, i) => S.referencia(l, est[i])), dt, this.control(p.tec, this.quien, k));
+      S.llega = !p.quieto && k > .85 && !!p.exacto; const refs = L.map((l, i) => S.referencia(l, est[i])); S.paso(refs, dt, this.control(p.tec, this.quien, k));
       this.cuadros.push({ q: Float64Array.from(S.d.qpos), enl: S.enl, k: this.cuadros.length });
       this.tp += dt;
-      if (this.tp >= p.dur + p.extra) { this.est = this.plan.destino; const s = this.partes.shift(); if (s) this.empezar(s); else { this.listo = true; this.encuadrar(); } }
+      if (this.tp >= p.dur + p.extra) {
+        if (p.exacto && !this.corte && S.lejos(refs) > 1) { this.corte = true; S.construir(L); S.colocar(refs); p.extra += .6; continue; }   // still tangled: the picture cuts to the position
+        this.est = this.plan.destino; const s = this.partes.shift(); if (s) this.empezar(s); else { this.listo = true; this.encuadrar(); } }
     }
   }
   mostrar(n) { const S = this.sim, c = this.cuadros[n]; S.d.qpos.set(c.q); MJ.mj_kinematics(S.m, S.d); S.enl = c.enl; S.dedosYa = true; S.dibujar(); }

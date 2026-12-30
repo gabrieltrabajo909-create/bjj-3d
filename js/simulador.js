@@ -135,17 +135,15 @@ class Simulador {
       for (const n of ['codoi', 'codod', 'giroi', 'girod', 'munecai', 'munecad', 'desvioi', 'desviod', 'rodillai', 'rodillad']) { act[n] = id(val(O.mjOBJ_ACTUATOR), pre + n); q[n] = jq[id(val(O.mjOBJ_JOINT), pre + n)]; }
       return { cuerpo, act, q, raiz: jq[id(val(O.mjOBJ_JOINT), pre + 'raiz')], peso: L.cfg.peso };
     });
-    // Geoms of each limb, to free a limb that got trapped behind the opponent (see soltar)
     this.geoms = luch.map((L, i) => {
       const o = {}, g = n => id(val(O.mjOBJ_GEOM), 'ab'[i] + '_' + n);
       for (const l of ['i', 'd']) { o['mano' + l] = ['mano', 'antebrazo', 'brazo'].map(n => g(n + l)); o['pie' + l] = ['pie', 'pierna', 'muslo'].map(n => g(n + l)); }
       o.todo = ['pelvis', 'abdomen', 'pecho', 'hombros', 'cabeza'].map(g).concat(o.manoi, o.manod, o.piei, o.pied);
       return o;
     });
-    this.geomMano = new Set(this.geoms.flatMap(o => [o.manoi[0], o.manod[0]]));
     this.mano = AGARRES.map(() => ({ t: 0, activo: false, mal: 0 })); this.agarrados = 0;
-    this.traba = luch.map(() => ({})); this.alza = [0, 0]; this.paso2 = 0; this.tTronco = 0; this.llega = false; this.desliza = 0; this.tLlega = 0;
-    this.libre = 0;
+    this.llega = false; this.trabado = false; this.tLlega = 0;
+    this.pares = this.cruce = null;
     this.resto = 0;
     this.listo = false;
   }
@@ -183,7 +181,10 @@ class Simulador {
     }
     // Solved positions (posturas.js) know every joint exactly: hands, wrists, hip rotation, feet
     if (est && est.ang && est.ang.length) for (const n in a) { let w = 0, v = 0; for (const x of est.ang) { const m = /([id])$/.exec(n.replace(/_[xyz]$/, '')); if (x.sin && x.sin.has((/hombro|codo|giro|muneca|desvio/.test(n) ? 'm' : 'p') + (m ? m[1] : ''))) continue; w += x.w; v += x.w * x.a[n]; } if (w > 1) { v /= w; w = 1; } a[n] = a[n] * (1 - w) + v; }
-    return { a, Q, X };
+    // Limbs that go around the other body (see rutas.js)
+    const va = {};
+    if (est && est.plie) for (const p in est.plie) { const [t, w] = est.plie[p], l = p.slice(-1), sx = l === 'i' ? 1 : -1, G = GESTOS[p.slice(0, -1)][t]; va[p] = w; for (const n in G) { const [b, e] = n.split('_'), c = b + l + (e ? '_' + e : ''); a[c] += (G[n] * DEG * (e === 'z' || e === 'y' ? sx : 1) - a[c]) * w; } }
+    return { a, Q, X, va };
   }
 
   // Puts the bodies directly in the reference (only at the start of a match or demo).
@@ -205,22 +206,15 @@ class Simulador {
     this.resto = Math.min(this.resto + dt, .05);
     const h = .005, n = Math.floor(this.resto / h + 1e-6);
     this.resto -= n * h;
-    if (!this.desliza) refs.forEach((r, i) => this.replegar(r, i, n * h));
     refs.forEach((r, i) => { const f = this.F[i], c = this.d.ctrl; const q = this.d.qpos, ced = this.cede;
-      for (const k in f.act) { let v = r.a[k]; if (ced && this.llega && !this.desliza) { const m = /^(hombro|codo|giro|muneca|desvio|cadera|rodilla|tobillo)([id])/.exec(k), pp = m && (/cad|rod|tob/.test(m[1]) ? 'pie' : 'mano') + m[2]; if (m && (pp[0] === 'm' ? this.conEnlace?.[i][pp] > .9 : this.dispar > .15) && !(this.traba[i][pp]?.libre)) v += (q[f.q[k]] - v) * ced; } c[f.act[k]] = v; } });
+      for (const k in f.act) { let v = r.a[k]; if (ced && this.llega) { const m = /^(hombro|codo|giro|muneca|desvio|cadera|rodilla|tobillo)([id])/.exec(k), pp = m && (/cad|rod|tob/.test(m[1]) ? 'pie' : 'mano') + m[2]; if (m && (pp[0] === 'm' ? this.conEnlace?.[i][pp] > .9 : this.dispar > .15) ) v += (q[f.q[k]] - v) * ced; } c[f.act[k]] = v; } });
     if (n) {
       this.agarrar(refs, n * h, ayuda);
-      this.soltar(refs, n * h);
-      // A leg folded under the body: lift the hips to pull it out, as anyone would
-      refs.forEach((r, i) => {
-        const mal = !this.desliza && ['piei', 'pied'].some(p => this.traba[i][p].libre > .3 && r.X[p].distanceTo(this.posicion(i, p)) > .3);
-        this.alza[i] += ((mal ? .24 : 0) - this.alza[i]) * Math.min(1, n * h * 6);
-        r.X.pelvis.y += this.alza[i]; r.X.pecho.y += this.alza[i] * .7;
-      });
     }
     if (n) this.asentar(refs, n * h, ayuda);
-    if (!this.fijo) { const z = this.llega && !this.desliza && this.tLlega > .3 ? this.dispar : 0; this.suave = 1 - .72 * z; this.fuerzaEnl = 1 + 2 * z; }
+    if (!this.fijo) { const z = this.llega && this.tLlega > .3 ? this.dispar : 0; this.suave = 1 - .72 * z; this.fuerzaEnl = 1 + 2 * z; }
     for (let s = 0; s < n; s++) { this.empujar(refs, ayuda); this.enlazar(ayuda); MJ.mj_step(this.m, this.d); }
+    if (Simulador.vigilar && n) this.vigila(n * h);
     // Safety net: if the simulation ever blew up, start again from the intended pose
     const q = this.d.qpos, v = this.d.qvel; let mal = false;
     for (const f of this.F) if (!(Math.abs(q[f.raiz]) < 6 && Math.abs(q[f.raiz + 1]) < 4 && Math.abs(q[f.raiz + 2]) < 6)) mal = true;
@@ -242,12 +236,12 @@ class Simulador {
         const alla = g.p2.clone().applyQuaternion(q).add(V3(xpos[o * 3], xpos[o * 3 + 1], xpos[o * 3 + 2])), qb = new THREE.Quaternion(xquat[b * 4 + 1], xquat[b * 4 + 2], xquat[b * 4 + 3], xquat[b * 4]);
         const palma = g.p1.clone().applyQuaternion(qb).add(aca), estira = palma.distanceTo(alla);
         g.mal = !sigue || estira > .05 || ayuda[i] < .5 ? g.mal + dt : 0;
-        if (g.mal > .08 || this.traba[i]['mano' + l]?.libre) { g.activo = false; g.t = -.35; act[e] = 0; this.agarrados--; }
+        if (g.mal > .08) { g.activo = false; g.t = -.35; act[e] = 0; this.agarrados--; }
         return;
       }
       // the hand closes on the exact place that the position asks for
       const x = (this.enl || []).find(x => x.i === i && x.e.A.parte === 'mano' + l && x.b && x.w > .9 && x.e.grip !== 'palma');
-      if (!x || ayuda[i] < .9 || this.traba[i]['mano' + l]?.libre) { g.t = Math.min(g.t + dt, 0); return; }
+      if (!x || ayuda[i] < .9) { g.t = Math.min(g.t + dt, 0); return; }
       const { pa, pb } = this.extremos(x);
       g.t = pa.distanceTo(pb) < .035 ? g.t + dt : Math.min(g.t, 0);
       if (g.t < .12) return;
@@ -257,80 +251,14 @@ class Simulador {
     });
   }
 
-  // How far a hand or foot is from where it has to be
-  falta(i, p, r) { const x = (this.enl || []).find(x => x.i === i && x.a.cuerpo === p && x.w > .9); if (!x) return r.X[p].distanceTo(this.posicion(i, p)); const { pa, pb } = this.extremos(x); return pa.distanceTo(pb); }
-
-  // Real grapplers free a trapped leg by wiggling around the other body; the simulated ones cannot plan that.
-  // If a limb stays far from where it should be, it slips past the other limbs (never past the mat) until it is clear, and then it collides again.
-  // While moving there is a lot of patience: contact rules. On arrival (this.llega) the position has to be exact, so whatever is on the wrong side is freed at once.
-  soltar(refs, dt) {
-    const L = this.llega, err = (i, p) => refs[i].X[p].distanceTo(this.posicion(i, p));
-    const separados = (G, otros) => G.every(g => otros.every(o => MJ.mj_geomDistance(this.m, this.d, g, o, .02, null) > -.012));
-    const cambia = (G, i, libre) => this.masc(i, G, libre);
-    if (this.desliza) return;
-    refs.forEach((r, i) => {
-      for (const p of ['manoi', 'manod', 'piei', 'pied']) {
-        const t = this.traba[i], e = t[p] || (t[p] = { t: 0, libre: 0 }), medio = (p[0] === 'p' ? 'pierna' : 'antebrazo') + p.slice(-1), G = this.geoms[i][p];
-        const mal = L ? Math.max(err(i, p), err(i, medio)) : this.falta(i, p, r), tope = L ? .12 + .2 * this.dispar : p[0] === 'p' ? .2 : .28;
-        if (!e.libre) {
-          e.t = mal > tope ? e.t + dt : Math.min(e.t, 0);
-          if (e.t > (L ? .15 : .45)) { e.libre = 1e-6; e.t = 0; cambia(G, i, true); if (mal > .25) e.recoge = p[0] === 'p' ? .32 : .22; }
-        } else {
-          e.libre += dt; this.libre += dt;
-          const otros = this.geoms[1 - i].todo.concat(p[0] === 'p' ? this.geoms[i][p === 'piei' ? 'pied' : 'piei'].slice(0, 2) : []);
-          if (e.libre > 3 || (e.libre > .15 && (mal < (L ? .07 : .12) || e.libre > 1.2) && separados(G, otros))) { e.libre = 0; e.t = L ? -.3 : -.8; if (!this.paso2) cambia(G, i, false); }
-        }
-      }
-    });
-    // The trunks themselves ended on the wrong side (for example a hip under the wrong thigh): both bodies slide to the place together
-    const tronco = Math.max(...[0, 1].flatMap(i => [err(i, 'pelvis'), err(i, 'pecho')])), T = this.geoms[0].todo;
-    if (!this.paso2) { this.tTronco = L && tronco > .12 + .2 * this.dispar ? (this.tTronco || 0) + dt : 0; if (this.tTronco > .35) { this.paso2 = 1e-6; cambia(T, 0, true); } }
-    else {
-      this.paso2 += dt; this.libre += dt;
-      if (this.paso2 > 2.5 || (this.paso2 > .15 && (tronco < .06 || !L) && separados(T, this.geoms[1].todo))) {
-        this.paso2 = 0; this.tTronco = -.3; cambia(T, 0, false);
-        for (const p of ['manoi', 'manod', 'piei', 'pied']) if (this.traba[0][p].libre) cambia(this.geoms[0][p], 0, true);
-      }
-    }
-  }
-
-  // Last resort on arrival: if after half a second somebody is still tangled, both bodies glide into the exact position and contacts come back.
+  // Contacts are never switched off: nobody goes through anybody. If half a second after arriving something is still on the wrong side,
+  // the simulator says so (this.trabado) and the match opens the position and goes in again (see destrabar in juego.js).
   asentar(refs, dt, ayuda) {
-    const T = this.geoms[0].todo, partes = ['pelvis', 'pecho', 'manoi', 'manod', 'piei', 'pied', 'piernai', 'piernad', 'antebrazoi', 'antebrazod'];
-    if (!this.llega || Math.min(...ayuda) < .9) { this.tLlega = 0; if (this.desliza) { this.desliza = 0; this.masc(0, T, false); } return; }
-    this.tLlega = (this.tLlega || 0) + dt;
-    if (!this.desliza) {
-      if (this.tLlega < .5) return;
-      const peor = Math.max(...refs.flatMap((r, i) => partes.map(p => r.X[p].distanceTo(this.posicion(i, p)))));
-      if (peor < .13 + .22 * this.dispar) return;
-      this.desliza = 1e-6; this.masc(0, T, true); this.deslices = (this.deslices || 0) + 1;
-    }
-    this.desliza += dt;
-    const q = this.d.qpos, v = this.d.qvel, fin = this.desliza > .55, k = 1 - Math.exp(-dt * (fin ? 60 : 9));
-    refs.forEach((r, i) => {
-      const f = this.F[i], j = f.raiz, p = r.X.pelvis, qa = new THREE.Quaternion(q[j + 4], q[j + 5], q[j + 6], q[j + 3]).slerp(r.Q.pelvis, k);
-      q[j] += (p.x - q[j]) * k; q[j + 1] += (p.y - q[j + 1]) * k; q[j + 2] += (p.z - q[j + 2]) * k;
-      q[j + 3] = qa.w; q[j + 4] = qa.x; q[j + 5] = qa.y; q[j + 6] = qa.z;
-      for (const n in f.q) q[f.q[n]] += (r.a[n] - q[f.q[n]]) * k;
-    });
-    for (let i = 0; i < v.length; i++) v[i] *= .6;
-    MJ.mj_forward(this.m, this.d);
-    if (this.desliza > .7) { this.desliza = 0; this.tLlega = -.5; this.paso2 = 0; this.tTronco = 0; this.traba.forEach((t, i) => { for (const p in t) t[p] = { t: -.5, libre: 0 }; this.masc(i, this.geoms[i].todo, false); }); }
+    if (!this.llega || Math.min(...ayuda) < .9) { this.tLlega = 0; this.trabado = false; return; }
+    this.tLlega += dt; this.trabado = this.tLlega > .5 && this.lejos(refs) > 1;
   }
-  masc(i, G, libre) { const X = i ? 12 : 10, ct = this.m.geom_contype, ca = this.m.geom_conaffinity; for (const g of G) { if (libre) { ct[g] &= ~X; ca[g] &= ~X; } else { ct[g] |= X; ca[g] |= X; } } }
-
-  // A limb that has to go around something is first pulled in (knee to the chest, hand to the shoulder) and then placed, instead of being dragged through the mat.
-  replegar(r, i, dt) {
-    const boca = V3(0, 0, 1).applyQuaternion(r.Q.pelvis).y < -.2;
-    r.plie = {};
-    for (const p of ['manoi', 'manod', 'piei', 'pied']) {
-      const e = this.traba[i][p], l = p.slice(-1), sx = l === 'i' ? 1 : -1;
-      if (!e || !(e.recoge > 0)) continue;
-      e.recoge -= dt; r.plie[p] = true;
-      if (p[0] === 'p') { r.a['cadera' + l + '_x'] = -115 * DEG; r.a['cadera' + l + '_z'] = sx * (boca ? 42 : 18) * DEG; r.a['cadera' + l + '_y'] = 0; r.a['rodilla' + l] = 135 * DEG; }
-      else r.a['codo' + l] = 140 * DEG;
-    }
-  }
+  // How far the worst body part is from its place: 1 = as much as nobody would notice (trunk 14 cm, limbs 24 cm; more between bodies of different sizes)
+  lejos(refs) { return Math.max(...refs.flatMap((r, i) => [['pelvis', .14], ['pecho', .14], ['manoi', .26], ['manod', .26], ['piei', .22], ['pied', .22], ['piernai', .22], ['piernad', .22], ['antebrazoi', .26], ['antebrazod', .26]].map(([p, tol]) => r.X[p].distanceTo(this.posicion(i, p)) / (tol + .22 * this.dispar)))); }
 
   // Balance and intent: limited forces that carry the pelvis, chest, hands and feet toward where the technique wants them.
   empujar(refs, ayuda) {
@@ -361,7 +289,12 @@ class Simulador {
       const cl = (this.conEnlace || [{}, {}])[i], S = this.suave || 1;
       tirar('pelvis', 28 * P * S, 5 * P * S, 14 * P * S); girar('pelvis', 5 * P * S, .6 * P * S, 3 * P * S);
       tirar('pecho', 14 * P * S, 2.5 * P * S, 8 * P * S); girar('pecho', 2.5 * P * S, .3 * P * S, 2 * P * S);
-      for (const l of ['i', 'd']) { const pl = r.plie || {}, lib = q => this.traba[i][q + l]?.libre > 0, m = pl['mano' + l] ? 0 : lib('mano') ? 1 : 1 - (cl['mano' + l] || 0), p = pl['pie' + l] ? 0 : lib('pie') ? 1 : 1 - (cl['pie' + l] || 0); if (m > .02) tirar('mano' + l, 900 * m, 60 * m, 140 * m); if (p > .02) tirar('pie' + l, 900 * p, 60 * p, 180 * p); if (!pl['pie' + l]) tirar('pierna' + l, 400 * S, 40 * S, 120 * S); }
+      for (const l of ['i', 'd']) {   // hands and feet with no contact to look for, and not going around the other body, go to their place in space
+        const va = r.va || {}, vm = 1 - (va['mano' + l] || 0), vp = 1 - (va['pie' + l] || 0), m = vm * (1 - (cl['mano' + l] || 0)), p = vp * (1 - (cl['pie' + l] || 0)), z = S * vp;
+        if (m > .02) tirar('mano' + l, 900 * m, 60 * m, 140 * m);
+        if (p > .02) tirar('pie' + l, 900 * p, 60 * p, 180 * p);
+        if (z > .02) tirar('pierna' + l, 400 * z, 40 * z, 120 * z);
+      }
     });
   }
 
@@ -391,7 +324,6 @@ class Simulador {
     const G = this.fuerzaEnl || 1;
     for (const x of this.enl) {
       const w = x.w * Math.min(ayuda[x.i], 1) * x.e.k; if (w < .02) continue;
-      const mm = /(mano|pie|antebrazo|pierna|muslo|codo|brazo)([id])$/.exec(x.a.cuerpo); if (mm && this.traba[x.i][(/pie|muslo/.test(mm[1]) ? 'pie' : 'mano') + mm[2]]?.libre > 0) continue;   // on its way: it goes to its place first
       const { A, B, pa, pb, na, nb } = this.extremos(x), d = pb.clone().sub(pa), vr = vel(x.ca, pa); if (x.b) vr.sub(vel(x.cb, pb));
       const F = d.multiplyScalar(1500 * G).addScaledVector(vr, -45 * Math.sqrt(G)), mx = 170 * G, l = F.length(); F.multiplyScalar(w * (l > mx ? mx / l : 1));
       poner(x.ca, pa, F); if (x.b) poner(x.cb, pb, F.negate());
@@ -431,9 +363,23 @@ class Simulador {
     });
   }
 
+  // Test only (Simulador.vigilar): looks at EVERY pair of body parts, also those whose contacts are switched off, and records how deep one goes into the other.
+  vigila(dt) {
+    if (!this.pares) {
+      const g = this.geoms.map(o => o.todo), cu = this.m.geom_bodyid, pa = this.m.body_parentid, ex = new Set(); this.pares = [];
+      for (const i of [0, 1]) { const c = this.F[i].cuerpo; for (const [a, b] of [['abdomen', 'musloi'], ['abdomen', 'muslod'], ['pelvis', 'pecho']]) ex.add(c[a] + ',' + c[b]).add(c[b] + ',' + c[a]); }
+      const T = [...g[0], ...g[1]]; T.forEach((a, k) => T.slice(k + 1).forEach(b => { const x = cu[a], y = cu[b]; if (x !== y && pa[x] !== y && pa[y] !== x && !ex.has(x + ',' + y)) this.pares.push([a, b, this.m.geom_size[a * 3] + this.m.geom_size[b * 3]]); }));
+      this.cruce = { t: 0, max: 0, quien: '', por: {} };
+    }
+    const z = this.cruce; let hay = false;
+    for (const [a, b, r] of this.pares) { const d = -MJ.mj_geomDistance(this.m, this.d, a, b, .01, null); if (d < .03) continue; hay = true; const n = MJ.mj_id2name(this.m, 5, a) + '/' + MJ.mj_id2name(this.m, 5, b); z.por[n] = (z.por[n] || 0) + dt; if (d > z.max) { z.max = d; z.quien = n; } }
+    if (hay) z.t += dt;
+  }
+  get cruces() { const z = this.cruce; return z ? `cruce ${(z.max * 100).toFixed(1)}cm ${z.t.toFixed(2)}s ${z.quien} [${Object.entries(z.por).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, t]) => n + ' ' + t.toFixed(2)).join(', ')}]` : ''; }
+
   // One number for how well a technique came out (lower is better)
   nota(refs) {
-    let n = this.libre * 6;
+    let n = 0;
     refs.forEach((f, i) => { for (const [p, w, tol] of [['pelvis', 1.5, 8], ['pecho', 1.5, 8], ['piei', 1, 10], ['pied', 1, 10], ['manoi', .5, 14], ['manod', .5, 14]]) n += w * Math.max(0, 100 * f.X[p].distanceTo(this.posicion(i, p)) - tol); });
     const c = this.d.contact; for (let i = 0; i < this.d.ncon; i++) { const k = c.get(i); n += Math.max(0, -k.dist * 100 - 1) * 15; k.delete(); } c.delete();
     for (const v of this.d.qvel) n += Math.max(0, Math.abs(v) - 3) * 2;

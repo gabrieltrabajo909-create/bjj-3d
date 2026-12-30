@@ -23,8 +23,10 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
   knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **223 techniques** and 147 ways to
   hold, defend and set up.
 - **Exact positions**: each of the 17 positions and 43 submissions declares its contacts (which hand holds which wrist, where
-  each hook goes, how the legs lock) and was solved with the physics engine until they closed. In a match the bodies move with physics;
-  on arrival, a limb left on the wrong side is freed, and if they are still tangled after half a second they glide into the solved position.
+  each hook goes, how the legs lock) and was solved with the physics engine until they closed. In a match the bodies move with physics.
+- **Nobody goes through anybody**: collisions are never switched off. Every movement has a tested way around the other body (make space, fold or open
+  the limb in the way, go in). If the bodies still get tangled, the game rehearses a way out in a hidden simulation and does it; if there is none,
+  the picture cuts to the position.
 - **You can read the position**: numbered markers on every grip and hook, a list in words of who holds what, a picture of where
   each move takes you (and where you land if it fails), and a camera that looks for the clearest angle.
 - **A video of every move**: tap the picture of a technique to watch the whole transition, simulated with the same physics, when it works
@@ -89,6 +91,7 @@ No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offlin
 - `js/posiciones.js`: the contacts of every position and submission. `js/enlaces.js`: the contact language and the solved states.
 - `js/posturas.js`: the solved positions (generated). `js/agarres.js`: grips in words, markers, pictures and best camera angle.
 - `js/video.js`: the videos (a second pair of fighters, simulated, recorded and replayed). `js/guia.js`: guide to each position.
+- `js/rutas.js`: how to go around the other body, and how to get untangled. `js/rutas_datos.js`: the route of each movement (generated).
 - `herramientas/lab.js` (opens with `?lab`), `herramientas/armar_posturas.py`: the pose laboratory, only for development.
 - `js/poses.js`, `js/subs.js`: poses for each position, submission and keyframe.
 - `js/juego.js`: scene, match logic, best-move calculation, coach and UI.
@@ -103,5 +106,6 @@ MuJoCo © Google DeepMind (Apache 2.0).
 
 ## Physics tests
 
-`index.html?lote=1` simulates every technique, `?cadena=200` plays 200 techniques in a row without resetting, `?busca=1` searches
-the best way to move for each technique. Results (overlap in cm, degrees past the joint range, distance to the goal) go to the console.
+`index.html?videos=0/1` simulates every technique (works and fails) and logs the deepest overlap of any two body parts during the whole movement,
+`?cadena=200` plays 200 techniques in a row, `?tira=montar|cien|1` makes a strip of pictures of one movement, and `?rutas=0/1` searches a way around
+the other body for the movements that do not arrive well (then `herramientas/armar_rutas.py`). `?tallas=160,190` changes the heights.

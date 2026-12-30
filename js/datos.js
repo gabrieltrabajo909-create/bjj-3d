@@ -345,7 +345,7 @@ const TECNICAS = [
 const CLAVES = { doble: ['k_tiro'], simple: ['k_tiro'], osoto: ['k_osoto'], toreando: ['k_toreando'] };
 
 // How the bodies travel in each technique: [tuck knees, shoulder to roll over, lift of hands and feet, roll as a pair].
-// Found by simulating every option in MuJoCo and keeping the one that works best (index.html?busca=1).
+// Found by simulating every option in MuJoCo and keeping the one that works best.
 const CAMINOS = {
   doble: [0,1,0.3,0],
   simple: [0,1,0.3,0],

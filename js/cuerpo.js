@@ -415,7 +415,7 @@ function resolverPose(pose, asign) {
 function copiarEst(e) {
   const o = { p: e.p.clone(), q: e.q.clone(), col: e.col.slice(), cue: e.cue.slice(), obj: {}, polo: {} };
   for (const k in e.obj) { o.obj[k] = e.obj[k].clone(); o.polo[k] = e.polo[k].clone(); }
-  o.ang = e.ang || []; o.enl = e.enl || [];
+  o.ang = e.ang || []; o.enl = e.enl || []; if (e.plie) o.plie = e.plie;
   return o;
 }
 
