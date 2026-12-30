@@ -39,17 +39,17 @@ const GESTO = {
 };
 // Two foot locks that only exist when the opponent makes a mistake (R = what the opponent does: cross the feet)
 const FINAL = {
-  pie_esp: 'R pied:.4:dn > piei:.3:up; pd=.16,-.34,.36; pi=-.02,-.5,.42; p=0,.03,.05; col=-10; manoi > o.antebrazod:.85 | agarra; manod > o.antebrazod:.5 | agarra',
-  pie_mont: 'R pied:.4:dn > piei:.3:up; p=0,.04,.02; col=-6; manoi > o.muslod:.8 | palma; manod > o.musloi:.8 | palma',
+  pie_esp: 'R pied:.16 > piei:.05; rpd=0.16,-0.3,0.44; rpi=0.01,-0.45,0.4; piernai:.62:b > o.pied:.84:up; pi=0.02,-0.28,0.5; col=-6; p=0,0,-0.12; rg=14; via=0,45,-0.1,100100040; g=0; rcol=-14,-14,0',
+  pie_mont: 'R pied:.05 > piei:.05; rpd=0.15,-0.53,-0.21; rpi=0.09,-0.45,-0.2; piernad:.52:b > o.pied:.05:dn; pd=0.09,-0.45,0.45; p=0,0,-0.04; col=0,-7,0; rcol=0,0,0',
 };
 const cacheGesto = new Map();
 function leerGesto(txt) {
   if (!cacheGesto.has(txt)) {
-    const g = { enl: [], rival: [], lug: {}, m: {} };
+    const g = { enl: [], rival: [], lug: {}, lugR: {}, m: {} };
     for (const x of txt.split(';').map(x => x.trim()).filter(Boolean)) {
       const m = /^([a-z]+)=([-\d.,]+)$/.exec(x);
       if (!m) x.startsWith('R ') ? g.rival.push(leerEnlace(x.slice(2))) : g.enl.push(leerEnlace(x));
-      else if (/^[mp][id]$/.test(m[1])) g.lug[m[1]] = m[2].split(',').map(Number); else g.m[m[1]] = m[2].split(',').map(Number);
+      else if (/^[mp][id]$/.test(m[1])) g.lug[m[1]] = m[2].split(',').map(Number); else if (/^r[mp][id]$/.test(m[1])) g.lugR[m[1].slice(1)] = m[2].split(',').map(Number); else g.m[m[1]] = m[2].split(',').map(Number);
     }
     cacheGesto.set(txt, g);
   }
@@ -59,7 +59,7 @@ function leerGesto(txt) {
 const rutaGesto = txt => { const v = leerGesto(txt).m.via; return v ? { s: v[0], r: v[1], y: v[2], m: String(v[3]).slice(1), a: .05, b: .5, d: 1 } : null; };
 // base: the position · i: who does it · luch: the bodies
 function hacerGesto(txt, base, i, luch) {
-  const G = leerGesto(txt), est = base.map(copiarEst), mas = (v, d) => d && d.forEach((x, k) => { v[k] += x; });
+  const G = leerGesto(txt), est = base.map(copiarEst), nuevo = new Set([...G.enl, ...G.rival]), mas = (v, d) => d && d.forEach((x, k) => { v[k] += x; });
   for (const [k, r] of [[i, ''], [1 - i, 'r']]) {
     const e = est[k], M = G.m, toca = M[r + 'col'] || M[r + 'cue'];
     mas(e.col, M[r + 'col']); mas(e.cue, M[r + 'cue']);
@@ -71,16 +71,16 @@ function hacerGesto(txt, base, i, luch) {
   const marco = (k, c) => { const h = luch[k].B[huesoDe(c)]; return { p: h.getWorldPosition(V3()), q: h.getWorldQuaternion(new THREE.Quaternion()) }; };
   const poner = (k, e) => {
     const x = est[k], m = /^(mano|pie)([id])$/.exec(e.A.parte), o = m && m[1][0] + m[2], miembro = m && new RegExp(m[1] === 'mano' ? `^(mano|antebrazo)${m[2]}$` : `^(pie|pierna)${m[2]}$`);
-    x.enl = x.enl.filter(y => !(m ? miembro.test(y.e.A.parte) : y.e.A.parte === e.A.parte)).concat({ e, w: 1 });
+    x.enl = x.enl.filter(y => nuevo.has(y.e) || !(m ? miembro.test(y.e.A.parte) : y.e.A.parte === e.A.parte)).concat({ e, w: 1 });
     if (!m) return;
     x.ang = x.ang.map(y => ({ ...y, sin: new Set([...(y.sin || []), o]) }));
-    if (k === i && G.lug[o]) return;
+    if ((k === i ? G.lug : G.lugR)[o]) return;
     if (e.suelo) { x.obj[o].y = .045; return; }
     const b = puntoLocal(luch[e.B.rival ? 1 - k : k], e.B), d = extremo(b, marco(e.B.rival ? 1 - k : k, b.cuerpo), marco(k, o[0] === 'm' ? 'brazo' + m[2] : 'muslo' + m[2]).p);
     x.obj[o] = d.p.addScaledVector(d.n, .03);
   };
   G.enl.forEach(e => poner(i, e)); G.rival.forEach(e => poner(1 - i, e));
-  for (const o in G.lug) { const e = est[i]; e.obj[o] = V3(...G.lug[o]).multiplyScalar(luch[i].s).applyQuaternion(e.q).add(e.p); if (o[0] === 'm') e.obj[o].y = .045; e.ang = e.ang.map(y => ({ ...y, sin: new Set([...(y.sin || []), o]) })); if (o[0] === 'p') e.enl = e.enl.filter(y => !new RegExp('^(pie|pierna)' + o[1] + '$').test(y.e.A.parte)); }
+  for (const [k, lug] of [[i, G.lug], [1 - i, G.lugR]]) for (const o in lug) { const e = est[k]; e.obj[o] = V3(...lug[o]).multiplyScalar(luch[k].s).applyQuaternion(e.q).add(e.p); if (o[0] === 'm') e.obj[o].y = .045; e.ang = e.ang.map(y => ({ ...y, sin: new Set([...(y.sin || []), o]) })); if (o[0] === 'p') e.enl = e.enl.filter(y => nuevo.has(y.e) || !new RegExp('^(pie|pierna)' + o[1] + '$').test(y.e.A.parte)); }
   // a limb only goes where it can reach
   for (const k of ['mi', 'md']) { const h = marco(i, 'brazo' + k[1]).p, d = est[i].obj[k].clone().sub(h), mx = .56 * luch[i].s; if (d.length() > mx) est[i].obj[k] = h.clone().addScaledVector(d, mx / d.length()); }
   return est;

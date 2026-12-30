@@ -170,7 +170,8 @@
   .colores button.sel { border-color: #fff; }
   .colores input[type=color] { width: 32px; height: 32px; padding: 0; border: none; background: none; }
   select { background: #0d1528; color: var(--texto); border: 1px solid var(--borde); border-radius: 8px; padding: 8px; font: inherit; max-width: 100%; }
-  .ajustes { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
+  .ajustes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px 12px; align-items: center; }
+  .ajustes select { width: 100%; min-width: 0; text-overflow: ellipsis; }
   .peq { font-size: 12px; color: var(--tenue); }
   #filtro { margin-bottom: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   #log p { margin: 0; }
@@ -191,6 +192,14 @@
   .chip { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
   .chip.bien { background: color-mix(in srgb, var(--bien) 25%, transparent); color: var(--bien); }
   .chip.mal { background: color-mix(in srgb, var(--mal) 25%, transparent); color: var(--mal); }
+
+  .cinto { width: 32px; height: 12px; display: inline-block; vertical-align: -1px; flex: none; }
+  #bCinto { padding: 6px 4px; min-height: 0; background: none; border: none; display: inline-flex; align-items: center; }
+  #listaCintos { display: grid; gap: 8px; margin-top: 10px; }
+  #listaCintos button { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; background: #17223f; border: 2px solid var(--borde); color: var(--texto); }
+  #listaCintos button.sel { border-color: var(--acento); background: #223263; }
+  #listaCintos .cinto { width: 58px; height: 21px; }
+  #listaCintos span { flex: 1; min-width: 0; } #listaCintos small { display: block; font-size: 12.5px; font-weight: 400; color: #c9d3e6; margin-top: 2px; white-space: normal; } #listaCintos .cuantas { color: var(--tenue); }
 
   #carga { position: fixed; inset: 0; display: none; place-items: center; z-index: 30; background: var(--fondo); }
   body.cargando #carga { display: grid; }
@@ -220,7 +229,7 @@
   <div id="marc">
     <div class="lado" id="l0"><span class="punto" id="c0"></span><span class="nom" id="n0">Red</span><b id="p0">0</b><span class="ene" id="e0"><i></i></span></div>
     <div id="centro"><div id="posNombre">Standing</div><div id="turnoTxt">Turn 1</div></div>
-    <div class="lado" id="l1"><b id="p1">0</b><span class="nom" id="n1">Green</span><span class="punto" id="c1"></span><span class="ene" id="e1"><i></i></span></div>
+    <div class="lado" id="l1"><b id="p1">0</b><button id="bCinto"></button><span class="nom" id="n1">Green</span><span class="punto" id="c1"></span><span class="ene" id="e1"><i></i></span></div>
   </div>
   <button id="bHist" class="icb" title="Match history" data-tes="Historial"></button>
 </header>
@@ -229,6 +238,7 @@
 <div id="menu"><nav>
   <h2>Jiu-Jitsu 3D</h2>
   <button id="bNuevo" data-ic="nuevo" data-es="Pelea nueva">New match</button>
+  <button id="bCintoMenu" data-ic="cinto" data-es="Cinturón del rival">Opponent's belt</button>
   <button id="bPersonajes" data-ic="personas" data-es="Luchadores">Fighters</button>
   <button id="bPracticar" data-ic="control" data-es="Practicar una posición">Practice a position</button>
   <button id="bTecnicas" data-ic="libro" data-es="Técnicas">Techniques</button>
@@ -257,6 +267,15 @@
     <div id="tecTexto"></div>
   </div>
   <button id="bHacer" class="primario"></button>
+</div></div>
+
+<!-- Cinturón del rival -->
+<div class="modal" id="mCinto"><div class="caja">
+  <button class="x" data-cierra="mCinto" title="Close" data-tes="Cerrar"></button>
+  <h2 data-ic="cinto" data-es="Cinturón del rival">Opponent's belt</h2>
+  <p class="peq" data-es="Cada cinturón usa sus propias técnicas, elige mejor y las hace mejor. Tus técnicas son siempre todas.">Each belt uses its own techniques, chooses better and does them better. You always have every technique.</p>
+  <div id="listaCintos"></div>
+  <div class="fila"><button id="bCintoSigue" data-es="Seguir esta pelea">Keep this match</button><button id="bCintoNueva" class="primario" data-es="Pelea nueva">New match</button></div>
 </div></div>
 
 <!-- Practicar -->
@@ -306,8 +325,6 @@
   <div class="ajustes">
     <label for="aModo" data-es="Modo">Mode</label>
     <select id="aModo"><option value="cpu" data-es="Vos contra la computadora">You vs. the computer</option><option value="2j" data-es="Dos jugadores (mismo aparato)">Two players (same device)</option><option value="demo" data-es="Mirar: computadora contra computadora">Watch: computer vs. computer</option></select>
-    <label for="aDif" data-es="Dificultad">Difficulty</label>
-    <select id="aDif"><option value="facil" data-es="Fácil">Easy</option><option value="medio" selected data-es="Media">Medium</option><option value="dificil" data-es="Difícil (siempre la mejor jugada)">Hard (always the best move)</option></select>
     <label for="aTurnos" data-es="Duración">Match length</label>
     <select id="aTurnos"><option value="12" data-es="12 turnos (corta)">12 turns (short)</option><option value="20" selected data-es="20 turnos (≈ 5 minutos)">20 turns (≈ 5 minutes)</option><option value="30" data-es="30 turnos (larga)">30 turns (long)</option></select>
     <label for="aVerpct" data-es="Mostrar siempre el %">Always show the %</label>
@@ -338,7 +355,7 @@
 <div class="modal" id="mFin"><div class="caja">
   <h2 id="finTitulo"></h2>
   <div id="finTexto"></div>
-  <div class="fila"><button id="bVerTec" data-es="Biblioteca de técnicas">Technique library</button><button id="bOtra" class="primario" data-es="Revancha">Rematch</button></div>
+  <div class="fila"><button id="bFinCinto" data-es="Cambiar el cinturón del rival">Change the opponent's belt</button><button id="bVerTec" data-es="Biblioteca de técnicas">Technique library</button><button id="bOtra" class="primario" data-es="Revancha">Rematch</button></div>
 </div></div>
 
 <script src="js/three.min.js"></script>
@@ -355,6 +372,7 @@
 <script src="js/gestos.js"></script>
 <script src="js/acciones.js"></script>
 <script src="js/reglas.js"></script>
+<script src="js/cinturones.js"></script>
 <script src="js/idioma.js"></script>
 <script src="js/cuerpo.js"></script>
 <script src="js/fisica.js"></script>

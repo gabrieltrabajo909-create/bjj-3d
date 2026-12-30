@@ -20,7 +20,7 @@ const grupo = t => t.a === 'SUB' ? 'sub' : t.clase ? null : 'pos';
 // log-odds that do not change during the match (technique and bodies)
 function baseLogit(t, i, pj) {
   const a = pj[i], b = pj[1 - i];
-  return Math.log(t.p / (1 - t.p)) + (t.m.f || 0) * (a.fuerza - b.fuerza) / 3 + (t.m.w || 0) * (a.peso - b.peso) / 20 + (t.m.h || 0) * (a.altura - b.altura) / 15;
+  return Math.log(t.p / (1 - t.p)) + (t.m.f || 0) * (a.fuerza - b.fuerza) / 3 + (t.m.w || 0) * (a.peso - b.peso) / 20 + (t.m.h || 0) * (a.altura - b.altura) / 15 + ((a.oficio || 0) - (b.oficio || 0)) * (t.clase ? .5 : 1);
 }
 // what the moment adds: fatigue of both, my setup, the opponent's defence
 const CANSA = 1.5;

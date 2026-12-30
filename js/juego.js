@@ -18,7 +18,11 @@ let personajes = leer('personajes', [
 ]);
 for (const pj of personajes) pj.nombre = ({ Rojo: 'Red', Verde: 'Green' })[pj.nombre] || pj.nombre;
 if (params.has('tallas')) params.get('tallas').split(',').forEach((a, i) => { personajes[i].altura = +a; personajes[i].peso = Math.round(a * a / 400); });   // test hook: ?tallas=155,200
-let ajustes = Object.assign({ modo: 'cpu', dif: 'medio', turnos: 20, verpct: 0, pista: 0, marcas: 1, gira: 1, vel: 1, calidad: 'alta' }, leer('ajustes', {}));
+let ajustes = Object.assign({ modo: 'cpu', cinto: 1, turnos: 20, verpct: 0, pista: 0, marcas: 1, gira: 1, vel: 1, calidad: 'alta' }, leer('ajustes', {}));
+if (ajustes.dif) { ajustes.cinto = { facil: 0, medio: 2, dificil: 4 }[ajustes.dif] ?? 1; delete ajustes.dif; }   // before the belts there was a difficulty setting
+ajustes.cinto = Math.max(0, Math.min(4, +ajustes.cinto || 0));
+const cintosTest = params.has('cintos') ? params.get('cintos').split(',').map(Number) : null;   // test hook: ?auto&cintos=0,4
+const cintoDe = i => cintosTest ? cintosTest[i] : ajustes.cinto;
 const AUTO = params.has('auto');
 if (AUTO) Object.assign(ajustes, { modo: 'demo', vel: 8 });
 if (params.has('vel')) ajustes.vel = +params.get('vel');
@@ -245,7 +249,7 @@ function porEtapas(t, i, exito, st, rutas) {
   if (t.id === 'suplex') { const r = resultado(t, i, exito, st), g = (rutas || [])[1]; return [{ dest: e => e, dur: 2.3, arco: 0, camino: { lanza: 1, gira: exito ? 1 : 0, lado: 1 }, tec: exito ? t : null, exacto: false }, { dest: () => estPose(r.pos, r.top), dur: 1.3 * (g && g.d || 1), arco: .05, camino: g && g.c ? { recoge: g.c[0], lado: g.c[1], arco: g.c[2], rueda: g.c[3] } : null, ruta: g && g.m ? g : null, exacto: true }]; }
   return null;
 }
-function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)]) {
+function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)] || (exito && FINAL[t.id] && FINAL[t.id].includes('via=') && [{ ...rutaGesto(FINAL[t.id]), b: .62, d: 1.6 }])) {
   const et = porEtapas(t, i, exito, st, rutas); if (et) return et;
   const pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ dest, dur, arco, camino, ...o }), aca = () => estPose(st.pos, st.top), dest = () => poseFinal(t, i, st.top) || aca();
   for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);   // for example the level change of a takedown
@@ -467,15 +471,17 @@ let inicioPelea = null;
 function nuevoCombate(desde = null) {
   tweens = []; desliz = null; rescate = null; golpeteo = null;
   if (sim && !AUTO) { actual = estPose('pie', 0); sim.listo = false; }
-  estado = { pos: 'pie', top: null, en: [100, 100], marca: [0, 0], quieto: [0, 0], turno: 0, activo: 0, pts: [0, 0], fin: false, dec: { total: 0, mejor: 0, buenas: 0 }, hist: [], lecciones: [], log: [] };
+  estado = { pos: 'pie', top: null, en: [100, 100], marca: [0, 0], quieto: [0, 0], usadas: [{}, {}], turno: 0, activo: 0, pts: [0, 0], fin: false, dec: { total: 0, mejor: 0, buenas: 0 }, hist: [], lecciones: [], log: [] };
   inicioPelea = desde; if (desde) { estado.pos = desde.pos; estado.top = desde.top; actual = estPose(estado.pos, estado.top); }   // practice starts already in the position
   if (params.get('pos')) { estado.pos = params.get('pos'); estado.top = params.get('yo') === 'bot' ? 1 : 0; estado.en = (params.get('en') || '100,100').split(',').map(Number); actual = estPose(estado.pos, estado.top); }   // test hook: ?pos=montada&yo=bot&en=40,80
-  calcularValores(personajes);
+  ponerOficio();
   animar(estPose(estado.pos, estado.top), .9).then(() => {});
   actualizarMarcador();
   iniciarTurno();
 }
 
+// The skill of the belt only counts for the fighters that the computer plays
+function ponerOficio() { personajes.forEach((pj, i) => Object.defineProperty(pj, 'oficio', { value: humano(i) ? 0 : CINTOS[cintoDe(i)].oficio, enumerable: false, configurable: true, writable: true })); calcularValores(personajes); }
 function humano(i) { return ajustes.modo === '2j' || (ajustes.modo === 'cpu' && i === 0); }
 
 function actualizarMarcador() {
@@ -488,6 +494,7 @@ function actualizarMarcador() {
     b.style.width = e + '%'; b.style.background = e > 55 ? 'var(--bien)' : e > 25 ? 'var(--acento)' : 'var(--mal)';
     $('l' + i).title = `${nomF(i)}: ${tr('energy', 'energía')} ${Math.round(e)}%`;
   }
+  $('bCinto').style.display = ajustes.modo === '2j' ? 'none' : ''; $('bCinto').innerHTML = dibujoCinto(cintoDe(1)); $('bCinto').title = nomCinto(cintoDe(1)); $('bCinto').setAttribute('aria-label', $('bCinto').title);
   $('posNombre').textContent = nomP(estado.pos);
   $('turnoTxt').textContent = (posActual().neutral ? tr('Turn ', 'Turno ') : '') + `${Math.min(estado.turno + 1, ajustes.turnos)}/${ajustes.turnos}` + (posActual().neutral ? '' : ` · ${nomF(estado.top)} ${tr('on top', 'arriba')}`);
 }
@@ -575,6 +582,9 @@ function factores(t, i, st = estado) {
   for (const [k, dif, en, es] of [['f', (a.fuerza - b.fuerza) / 3, ['You are stronger, and here strength helps.', 'The opponent is stronger, and here strength counts.'], ['Tenés más fuerza, y acá la fuerza ayuda.', 'El rival tiene más fuerza, y acá la fuerza cuenta.']],
     ['w', (a.peso - b.peso) / 20, ['Your weight is the right one for this.', 'The difference in weight works against you here.'], ['Tu peso te sirve para esto.', 'La diferencia de peso te juega en contra acá.']],
     ['h', (a.altura - b.altura) / 15, ['Your height helps: the length of arms and legs matters here.', 'The difference in height works against you here.'], ['Tu altura ayuda: acá importa el largo de brazos y piernas.', 'La diferencia de altura te juega en contra acá.']]]) { const x = (t.m[k] || 0) * dif; if (Math.abs(x) > .06) f.push([x, en[x > 0 ? 0 : 1], es[x > 0 ? 0 : 1]]); }
+  const o = (a.oficio || 0) - (b.oficio || 0), c = humano(i) ? 1 - i : i;
+  if (Math.abs(o) > .1) f.push([o, ...(humano(i) ? o > 0 ? ['The opponent is a ' + CINTOS[cintoDe(c)].n[0].toLowerCase() + ' and still leaves gaps.', 'El rival es ' + CINTOS[cintoDe(c)].n[1].toLowerCase() + ' y todavía deja huecos.'] : ['The opponent is a ' + CINTOS[cintoDe(c)].n[0].toLowerCase() + ' and defends very well.', 'El rival es ' + CINTOS[cintoDe(c)].n[1].toLowerCase() + ' y defiende muy bien.']
+    : o > 0 ? ['A ' + CINTOS[cintoDe(c)].n[0].toLowerCase() + ' has polished this move.', 'Un ' + CINTOS[cintoDe(c)].n[1].toLowerCase() + ' tiene este movimiento muy pulido.'] : ['A ' + CINTOS[cintoDe(c)].n[0].toLowerCase() + ' still does this with mistakes.', 'Un ' + CINTOS[cintoDe(c)].n[1].toLowerCase() + ' todavía lo hace con errores.'])]);
   return f.sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]));
 }
 const factoresHTML = f => f.map(([x, en, es]) => `<div class="${x > 0 ? 'mas_' : 'menos_'}"><span>${tr(en, es)}</span></div>`).join('');
@@ -626,7 +636,7 @@ function ponerVideo() {
   }
   const fin = t.clase ? null : destinoEn(t, i, exito, st);
   video.contactos = g ? contactos(g, i) : fin && POSTURAS[fin.clave] ? contactosDe(fin) : null;
-  video.deLado = t.id === 'suplex';
+  video.deLado = t.id === 'suplex'; video.aLosPies = exito && !!FINAL[t.id];
   // the steps share the time in which the bodies move
   const mueve = pasos.reduce((a, p) => a + p.dur, 0), total = .4 + pasos.reduce((a, p) => a + p.dur + p.extra, 0), np = exito ? pasosTexto(descT(t)).length : 1; video.cortes = Array.from({ length: np }, (_, k) => k ? (.4 + mueve * k / np) / total : 0);
   document.querySelector('.vid').classList.add('carga'); video.abrir($('vCanvas'), ini, pasos, i);
@@ -663,15 +673,7 @@ const colorPct = p => `hsl(${Math.round(Math.max(0, Math.min(1, (p - .1) / .7)) 
 function turnoCPU(i, ops) {
   if (estado.fin) return;
   if (ocupado) return setTimeout(() => turnoCPU(i, ops), 500);
-  const qs = ops.map(t => Q(t, i)), mx = Math.max(...qs);
-  let elegida;
-  if (ajustes.dif === 'dificil') elegida = ops[qs.indexOf(mx)];
-  else {
-    const temp = ajustes.dif === 'facil' ? 6 : 1.2, w = qs.map(q => Math.exp((q - mx) / temp));
-    let r = Math.random() * w.reduce((a, b) => a + b, 0), k = 0;
-    while (k < w.length - 1 && r > w[k]) { r -= w[k]; k++; }
-    elegida = ops[k];
-  }
+  ops = opcionesCinto(ops, cintoDe(i)); const elegida = elegirCinto(ops, ops.map(t => Q(t, i)), cintoDe(i), estado.usadas[i]); estado.usadas[i][elegida.id] = (estado.usadas[i][elegida.id] || 0) + 1;
   jugar(i, elegida);
 }
 
@@ -888,7 +890,7 @@ function pintarFichas() {
     const aplicar = cuerpo => {
       guardar('personajes', personajes); actualizarMarcador();
       if (cuerpo) { luch[i].configurar(pj); if (sim) sim.construir(luch); }
-      clearTimeout(recalcular); recalcular = setTimeout(() => { if (cuerpo) calcularValores(personajes); if (!estado.fin && !ocupado) repintarPanel(); }, 250);
+      clearTimeout(recalcular); recalcular = setTimeout(() => { if (cuerpo) ponerOficio(); if (!estado.fin && !ocupado) repintarPanel(); }, 250);
     };
     d.querySelector('input[type=text]').oninput = e => { pj.nombre = e.target.value.replace(/[<>&"]/g, '').trim() || (i ? 'Green' : 'Red'); aplicar(); };
     d.querySelectorAll('.colores button').forEach(b => b.onclick = () => { pj.color = b.dataset.c; d.querySelectorAll('.colores button').forEach(x => x.classList.toggle('sel', x === b)); aplicar(true); });
@@ -916,7 +918,7 @@ function pintarTecnicas() {
   $('tablaTec').innerHTML = lista.map(([t, p]) => {
     const rol = t.rol === 'n' ? '' : ` (${t.rol === 'top' ? tr('top', 'arriba') : tr('bottom', 'abajo')})`, res = t.clase ? '' : ' → ' + (t.a === 'SUB' ? tr('submission', 'sumisión') : nomP(t.a));
     return `<div class="tec"><div class="fila1">${iconoTipo(t.tipo)}<div class="cuerpo"><div class="n">${nomT(t)}</div>
-      <div class="sub">${nomTipo(t.tipo)} · ${nomP(p)}${rol}${res}${tecPct ? ' · ' + pct(t.p) : ''}${t.pts ? ' · +' + t.pts : ''}</div></div>
+      <div class="sub">${nomTipo(t.tipo)} · ${nomP(p)}${rol}${res}${tecPct ? ' · ' + pct(t.p) : ''}${t.pts ? ' · +' + t.pts : ''}${t.clase ? '' : ` · <span class="desde" title="${tr('The opponent uses it from this belt on', 'El rival la usa desde este cinturón')}">${dibujoCinto(t.cinto)}</span>`}</div></div>
       <button data-ver="${t.id}" data-pos="${p}">${icono('ver')}${tr('Watch', 'Ver')}</button></div>
       <details><summary>${tr('What, why, defense', 'Qué, para qué, defensa')}</summary><p>${descT(t)}</p><p><b>${tr('Why', 'Para qué')}:</b> ${tipT(t)}</p>${t.clase ? '' : `<p><b>${tr('Defense', 'Defensa')}:</b> ${defT(t)}</p><p class="peq">${tr('Source', 'Fuente')}: ${t.src === 'EST' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`}</details></div>`;
   }).join('');
@@ -932,7 +934,7 @@ function verTecnica(t, pos = t.desde[0]) {
 // ---------- Menús ----------
 function abrir(id) { $(id).classList.add('ver'); }
 function cerrar(id) { $(id).classList.remove('ver'); if (id === 'mTec' && video) { video.cerrar(); ficha = null; } }
-const AJ = ['modo', 'dif', 'turnos', 'verpct', 'pista', 'marcas', 'gira', 'vel', 'calidad'], idAj = k => 'a' + k[0].toUpperCase() + k.slice(1);
+const AJ = ['modo', 'turnos', 'verpct', 'pista', 'marcas', 'gira', 'vel', 'calidad'], idAj = k => 'a' + k[0].toUpperCase() + k.slice(1);
 $('bMenu').innerHTML = icono('menu'); $('bHist').innerHTML = icono('historial'); $('bInfoPos').innerHTML = icono('info');
 document.querySelectorAll('[data-cierra]').forEach(b => { b.innerHTML = icono('cerrar'); b.onclick = () => cerrar(b.dataset.cierra); });
 aplicarIdioma();
@@ -954,6 +956,18 @@ $('vPausa').onclick = () => { if (video.avance >= 1 && video.pausa) video.t = 0;
 $('vLento').onclick = () => { video.vel = video.vel === .5 ? 1 : video.vel === 1 ? .25 : .5; $('vLento').textContent = { .5: '½×', 1: '1×', .25: '¼×' }[video.vel]; };
 $('vBarra').oninput = e => { pintarControles.arrastra = true; if (video.listo) video.ir(e.target.value / 1000); }; $('vBarra').onchange = () => { pintarControles.arrastra = false; };
 $('bHacer').onclick = () => { const f = ficha; cerrar('mTec'); if (f && !ocupado) jugar(f.i, f.t); };
+// Choosing the belt of the opponent: for the match that is being played or for a new one
+let cintoElegido = 1;
+function pintarCintos() {
+  $('listaCintos').innerHTML = CINTOS.map((x, c) => `<button data-c="${c}" class="${c === cintoElegido ? 'sel' : ''}" aria-pressed="${c === cintoElegido}">${dibujoCinto(c)}<span><b>${nomCinto(c)}</b><small>${tr(...x.d)}</small><small class="cuantas">${(n => tr(`${n} techniques`, `${n} técnicas`))(TECNICAS.filter(t => !t.clase && t.cinto <= c).length)}</small></span></button>`).join('');
+  $('listaCintos').querySelectorAll('button').forEach(b => b.onclick = () => { cintoElegido = +b.dataset.c; pintarCintos(); });
+  $('bCintoSigue').style.display = estado.fin ? 'none' : '';
+}
+const abrirCintos = () => { cintoElegido = ajustes.cinto; pintarCintos(); abrir('mCinto'); };
+const usarCinto = () => { ajustes.cinto = cintoElegido; guardar('ajustes', ajustes); cerrar('mCinto'); };
+$('bCinto').onclick = $('bCintoMenu').onclick = abrirCintos; $('bFinCinto').onclick = () => { cerrar('mFin'); abrirCintos(); };
+$('bCintoSigue').onclick = () => { usarCinto(); ponerOficio(); actualizarMarcador(); if (!ocupado) repintarPanel(); };
+$('bCintoNueva').onclick = () => { if (ocupado) return; usarCinto(); nuevoCombate(); };
 $('bNuevo').onclick = () => { if (!ocupado) nuevoCombate(); };
 $('bPracticar').onclick = () => { pintarPractica(); abrir('mPract'); };
 $('bPersonajes').onclick = () => { pintarFichas(); abrir('mPersonajes'); };
@@ -970,7 +984,7 @@ $('bAjOk').onclick = () => {
   guardar('ajustes', ajustes);
   cerrar('mAjustes');
   if (antes !== ajustes.calidad) location.reload();
-  if (!estado.fin && !ocupado) iniciarTurno();
+  ponerOficio(); actualizarMarcador(); if (!estado.fin && !ocupado) iniciarTurno();
 };
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'mFin') cerrar(m.id); }));
 
@@ -1033,7 +1047,14 @@ if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way aro
 if (params.has('gestos')) {   // ?gestos=n/m&pruebas=N: for the ways to hold, defend and set up whose hands do not arrive, looks for the side, height and lean with which they do
   nuevoCombate(); const [n, m] = params.get('gestos').split('/').map(Number), N = +(params.get('pruebas') || 60), solo = params.get('ids'), azar = azarDe(+(params.get('semilla') || 7)), { de } = azar; fotos.preparar(); const L = fotos.l, S = new Simulador(L); let k = 0;
   const cambiar = (x, f) => x.split(';').map(y => y.trim()).filter(Boolean).map(f).join('; '), lado = c => c === 'i' ? 'd' : 'i', esMod = y => /^[a-z]+=/.test(y);
+  const mutaFinal = x => { const y = x.split(';').map(y => y.trim()).filter(Boolean), j = Math.floor(azar() * y.length), m = /^([a-z]+)=(.+)$/.exec(y[j]);   // the locks also move both bodies and place the feet
+    if (azar() < .3) { const i = y.findIndex(z => z.startsWith('via=')), g = rutaAlAzar(azar); let v = i < 0 ? [g.s / 2, g.r, .1, '1' + g.m] : y[i].slice(4).split(','); if (i >= 0) { const q = azar(); if (q < .15) { y.splice(i, 1); return y.join('; '); } if (q < .35) v[0] = de([0, .1, .15, .2, .3]); else if (q < .5) v[1] = g.r; else if (q < .6) v[2] = de([0, .1, .2, -.1]); else { const w = [...v[3]], k = 1 + Math.floor(azar() * 8); w[k] = de([0, 1, 2, 3, 4]); v[3] = w.join(''); } } const z = 'via=' + v.join(); if (i < 0) y.push(z); else y[i] = z; }
+    else if (azar() < .3) { const c = de(['p', 'g', 'col', 'rp', 'rg', 'rcol']), i = y.findIndex(z => z.startsWith(c + '=')), v = i < 0 ? c.endsWith('g') ? [0] : [0, 0, 0] : y[i].split('=')[1].split(',').map(Number); while (!c.endsWith('g') && v.length < 3) v.push(0); const k = Math.floor(azar() * v.length), p = c.endsWith('p'), l = p ? .16 : 30; v[k] = +Math.max(-l, Math.min(l, v[k] + (p ? de([-.08, -.04, .04, .08]) : de([-14, -7, 7, 14])))).toFixed(2); const z = c + '=' + v.join(); if (i < 0) y.push(z); else y[i] = z; }
+    else if (m && /^r?[mp][id]$/.test(m[1])) { const v = m[2].split(',').map(Number), k = Math.floor(azar() * 3); v[k] = +(v[k] + de([-.15, -.08, -.04, .04, .08, .15])).toFixed(2); y[j] = m[1] + '=' + v.join(); }
+    else if (!m) y[j] = y[j].replace(azar() < .5 ? /:(\.\d+)/ : /:(\.\d+)(?=[^>]*$)/, (_, t) => ':' + Math.max(.05, Math.min(.95, +t + de([-.15, -.08, .08, .15]))).toFixed(2).replace(/^0/, ''));
+    return y.join('; '); };
   const muta = x => { const q = azar();
+    if (x.includes('R ')) return mutaFinal(x);
     if (q < .15) return cambiar(x, y => esMod(y) ? y : y.replace(/^(R )?mano([id])/, (_, r, c) => r ? _ : 'mano' + lado(c)));
     if (q < .3) return cambiar(x, y => esMod(y) || azar() < .4 ? y : y.replace(/> ((?:o\.)?(?:brazo|antebrazo|muslo|pierna|pie|hombro|mano))([id])\b/, (_, p, c) => `> ${p}${lado(c)}`));
     if (q < .4) return cambiar(x, y => esMod(y) || azar() < .4 ? y : y.replace(/:(f|b)?([id])\b/, (_, a, c) => `:${a || ''}${de([lado(c), c])}`));
@@ -1047,16 +1068,21 @@ if (params.has('gestos')) {   // ?gestos=n/m&pruebas=N: for the ways to hold, de
     const ini = estPose(pos, top), ya = new Set(ini.flatMap(z => z.enl.map(y => y.e))); let est; try { est = hacerGesto(x, ini, yo, L); } catch (e) { return { c: 1e9 }; }
     const pl = trayecto(ini, est, { ...NORMAL, arco: 0 }, yo); pl.en = conRuta(pl.en, rutaGesto(x), yo); S.construir(L);
     const paso = es => { const c = es.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(es.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.paso(L.map((l, i) => S.referencia(l, es[i])), .02, [1, 1]); };
-    for (let q = 0; q < .4; q += .02) paso(ini); for (let q = 0; q < 2.3; q += .02) paso(pl.en(Math.min(1, q / 1.3)));
-    let c = 0, mal = 0, nuevos = 0; for (const y of S.enl) { const { pa, pb } = S.extremos(y), d = pa.distanceTo(pb) * 100; if (!ya.has(y.e)) { nuevos++; c += Math.max(0, d - 3); mal = Math.max(mal, d); } else if (d > 12) c += (d - 12) * .4; }
-    const G = leerGesto(x), a = (k, w) => (G.m[k] || []).reduce((z, y) => z + Math.abs(y) * w, 0); const fin = pl.destino, vu = trayecto(fin, ini, { ...NORMAL, arco: 0 }, yo); let r; if (c < 25) { for (let q = 0; q < .9; q += .02) { const z = vu.en(Math.min(1, q / .45)); paso(z); r = L.map((l, i) => S.referencia(l, z[i])); } const v = S.lejos(r); if (v > .8) c += 8 + 20 * (v - .8); }   // and it has to be able to go back
-    const via = G.m.via; return { c: c + a('col', .08) + a('cue', .05) + a('p', 12) + a('g', .06) + (via ? .8 + via[0] * 4 + Math.abs(via[2]) * 4 + [...String(via[3])].slice(1).filter(z => z > 0).length * .3 : 0), mal };
+    for (let q = 0; q < .4; q += .02) paso(ini); let trabado = false;
+    if (FINAL[t.id]) {   // a lock: exactly the movement of the video
+      const antes = FINAL[t.id]; FINAL[t.id] = x; let e = ini, rr;
+      for (const p of pasosDe(t, yo, true, { pos, top })) { const pp = planDe(p, e, yo); for (let q = 0; q < p.dur + 1; q += .02) { const k = Math.min(1, q / p.dur), es = pp.en(k), c = es.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(es.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.llega = k > .85; rr = L.map((l, i) => S.referencia(l, es[i])); S.paso(rr, .02, control(p.tec, yo, k)); } e = pp.destino; }
+      FINAL[t.id] = antes; S.llega = false; trabado = S.lejos(rr) > .97;
+    } else for (let q = 0; q < 2.3; q += .02) paso(pl.en(Math.min(1, q / 1.3)));
+    let c = trabado ? 25 : 0, mal = 0, nuevos = 0; for (const y of S.enl) { const { pa, pb } = S.extremos(y), d = pa.distanceTo(pb) * 100; if (!ya.has(y.e)) { nuevos++; c += Math.max(0, d - 3); mal = Math.max(mal, d); } else if (d > 12) c += (d - 12) * .4; }
+    const G = leerGesto(x); if (nuevos < G.enl.length + G.rival.length) return { c: 1e6, mal: 99 }; if (trabado) mal = Math.max(mal, 20); const a = (k, w) => (G.m[k] || []).reduce((z, y) => z + Math.abs(y) * w, 0); const fin = pl.destino, vu = trayecto(fin, ini, { ...NORMAL, arco: 0 }, yo); let r; if (c < 25 && !G.rival.length) { for (let q = 0; q < .9; q += .02) { const z = vu.en(Math.min(1, q / .45)); paso(z); r = L.map((l, i) => S.referencia(l, z[i])); } const v = S.lejos(r); if (v > .8) c += 8 + 20 * (v - .8); }   // and it has to be able to go back
+    const via = G.m.via; return { c: c + a('col', .08) + a('cue', .05) + a('p', 12) + a('g', .06) + a('rcol', .05) + a('rp', 8) + a('rg', .04) + (via ? .8 + via[0] * 4 + Math.abs(via[2]) * 4 + [...String(via[3])].slice(1).filter(z => z > 0).length * .3 : 0), mal };
   };
-  (async () => { for (const t of TECNICAS) if (t.clase) { const pos = t.desde[0]; if (solo && !solo.split(',').includes(t.id)) continue; if (k++ % m !== n) continue;
-    const top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, sem = [t.gesto, ...((window.ALTS || {})[t.id] || [])].map(x => ({ x, x0: x, ...nota(x, t, pos, top, 0) })), n0 = sem[0]; let j = 0;
+  (async () => { for (const t of TECNICAS) if (t.clase || FINAL[t.id]) { const pos = t.desde[0]; if (solo && !solo.split(',').includes(t.id)) continue; if (k++ % m !== n) continue;
+    const top = POSICIONES[pos].neutral ? null : t.rol === 'top' ? 0 : 1, sem = [t.gesto || FINAL[t.id], ...((window.ALTS || {})[t.id] || [])].map(x => ({ x, x0: x, ...nota(x, t, pos, top, 0) })), n0 = sem[0]; let j = 0;
     const tes = x => x.split(';').filter(y => y.includes('>')).map(y => +((/> [a-z.]+:(\.\d+)/.exec(y) || [])[1] || 0)), cerca = (x, y) => { const a = tes(x), b = tes(y); return a.every((v, k) => Math.abs(v - (b[k] ?? v)) <= .21); };
     const lista = sem.length > 1 ? sem.slice(1) : sem;   // the current one may have drifted away from its text: the alternatives go first
-    for (; j < N && Math.min(...lista.map(z => z.mal > 4.5 ? 99 : z.c)) > 3; j++) { const z = lista[j % 3 ? lista.reduce((a, b, k) => b.c < lista[a].c ? k : a, 0) : Math.floor(azar() * lista.length)]; let x = muta(z.x); if (azar() < .5) x = muta(x); if (azar() < .25) x = muta(x); if (!cerca(x, z.x0)) continue; const r = nota(x, t, pos, top, 0); if (r.c < z.c) Object.assign(z, r, { x }); if (j % 4 === 0) await new Promise(r => setTimeout(r)); }
+    for (; j < N && Math.min(...lista.map(z => z.mal > 4.5 ? 99 : z.c)) > 3; j++) { const z = lista[j % 3 ? lista.reduce((a, b, k) => b.c < lista[a].c ? k : a, 0) : Math.floor(azar() * lista.length)]; let x = muta(z.x); if (azar() < .5) x = muta(x); if (azar() < .25) x = muta(x); if (t.clase && !cerca(x, z.x0)) continue; const r = nota(x, t, pos, top, 0); if (r.c < z.c) Object.assign(z, r, { x }); if (j % 4 === 0) await new Promise(r => setTimeout(r)); }
     const mejor = lista.reduce((a, b) => b.c < a.c ? b : a);
     console.log('GESTO', t.id, (n0.mal || 0).toFixed(0), mejor.mal.toFixed(0), j, '=>', mejor.x); }
     console.log('LISTO'); })(); return;
@@ -1071,7 +1097,7 @@ if (params.has('videos')) { Simulador.vigilar = true;   // test: ?videos=n/m sim
     ponerVideo(); video.grabar(1e9); const S = video.sim; S.llega = true;
     const est = video.est, e = est.map(copiarEst); fotos.l.forEach((l, i) => l.aplicar(e[i])); console.log('VIDEO', t.id, pos + (yo ? '/1' : ''), ok, video.corte ? 'CORTE' : '', 'nota', S.nota(fotos.l.map((l, i) => S.referencia(l, est[i]))).toFixed(0), 'cuadros', video.cuadros.length, S.cruces);
     const vuelta = () => { const L = fotos.l, fin = estPose(pos, top), pl = trayecto(est, fin, { ...NORMAL, arco: 0 }, yo); let r; for (let q = 0; q < .85; q += .02) { const z = pl.en(Math.min(1, q / .45)), c = z.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(z.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); r = L.map((l, i) => S.referencia(l, z[i])); S.paso(r, .02, [1, 1]); } return S.lejos(r); };
-    if (t.clase) for (const x of est.flatMap((x, i) => x.enl.map(y => ({ i, e: y.e })))) if (!ini0.has(x.e)) { const q = S.enl.find(y => y.i === x.i && y.e === x.e); if (q) { const { pa, pb } = S.extremos(q), d = pa.distanceTo(pb) * 100; if (d > 6) console.log('LEJOS', pos + '/' + t.rol, t.id, d.toFixed(0) + 'cm', x.e.txt || JSON.stringify([x.e.A, x.e.B])); } }
+    if (t.clase || FINAL[t.id] && ok) for (const x of est.flatMap((x, i) => x.enl.map(y => ({ i, e: y.e })))) if (!ini0.has(x.e)) { const q = S.enl.find(y => y.i === x.i && y.e === x.e); if (q) { const { pa, pb } = S.extremos(q), d = pa.distanceTo(pb) * 100; if (d > 6) console.log('LEJOS', pos + '/' + t.rol, t.id, d.toFixed(0) + 'cm', x.e.txt || JSON.stringify([x.e.A, x.e.B])); } }
     if (t.clase) { const v = vuelta(); if (v > .85) console.log('VUELTA', t.id, v.toFixed(2), t.gesto); }
   }
   console.log('LISTO'); return;

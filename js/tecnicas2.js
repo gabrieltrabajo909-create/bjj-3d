@@ -427,7 +427,7 @@ N('puerta', 'Back-door escape', 'Escape por la puerta de atrás', 'montada', 'bo
   'For smaller fighters against a high mount.|Para livianos contra una montada alta.',
   'Sit back on the hips.|Sentate de vuelta en la cadera.');
 N('pie_mont', 'Ankle lock on crossed feet', 'Llave al pie cruzado', 'montada', 'bot', 'SUB', null, 0, .04, SUB, { f: .1 }, null, null, 'EST',
-  'If the feet are crossed under you, trap them and bridge.|Si cruza los pies debajo tuyo, atrapalos y hacé puente.',
+  'If the feet are crossed between your legs, put a leg over them and bridge.|Si cruza los pies entre tus piernas, pasá una pierna por encima y hacé puente.',
   'Attacking from under mount almost never works. Escape first.|Atacar debajo de la montada casi nunca sale. Primero escapá.',
   'Never cross your feet.|Nunca cruces los pies.');
 
@@ -453,7 +453,7 @@ N('hombro_esp', 'Shoulder walk (scoop)', 'Caminar con los hombros', 'espalda', '
   'You gain time, not safety: the opponent is still behind.|Ganás tiempo, no seguridad: el rival sigue atrás.',
   'Pull them back up with the seatbelt.|Volvé a subirlo con el cinturón de seguridad.');
 N('pie_esp', 'Foot lock on crossed feet', 'Llave al pie cruzado', 'espalda', 'bot', 'SUB', null, 0, .06, SUB, { f: .1 }, null, null, 'EST',
-  'If the ankles are crossed in front, triangle them and push your hips.|Si cruza los tobillos adelante, hacé un triángulo y empujá la cadera.',
+  'If the ankles are crossed in front, put your leg over them and push your hips.|Si cruza los tobillos adelante, pasá la pierna por encima y empujá la cadera.',
   'Only against the beginner mistake of crossing the feet.|Solo contra el error de principiante de cruzar los pies.',
   'Hooks in, never crossed.|Ganchos puestos, nunca cruzados.');
 

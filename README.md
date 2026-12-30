@@ -56,8 +56,10 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 - **Coach**: after every decision it explains whether it was the best option and why (success rate, risk, value of the
   resulting position, computed with value iteration); when the opponent scores, it explains how to defend.
   Lessons are summarized at the end of each match.
+- **Pick the opponent's belt**: white, blue, purple, brown or black. Each one has its own techniques (a white belt only knows the basics, heel hooks
+  start at brown), hesitates less and executes better. Which belt uses what, and how well, is an estimate made for the game (`js/cinturones.js`).
 - **Editable fighters**: name, color (red and green by default), height, weight and strength.
-- Modes: vs. computer (3 levels), two players, or watch computer vs. computer. Technique library with descriptions,
+- Modes: vs. computer (5 belts), two players, or watch computer vs. computer. Technique library with descriptions,
   "why it works", defenses, sources and a button to watch each animation.
 
 ## Sources for the statistics
@@ -83,6 +85,7 @@ No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offlin
 - `js/tecnicas2.js`: six more positions and more techniques, in both languages. `js/es.js`: Spanish texts of the first ones.
 - `js/gestos.js`: what the hands and feet do when holding, defending or setting up.
 - `js/acciones.js`: holding, defending and setting up. `js/reglas.js`: chances, energy and value iteration (no drawing).
+- `js/cinturones.js`: the belts of the opponent. `index.html?auto&cintos=0,4` makes two belts fight each other.
 - `js/idioma.js`: language switch and help. `js/poses2.js`: poses of the new positions.
 - `js/cuerpo.js`: loads the rigged model, inverse kinematics, joint limits, drives the bones, pose blending.
 - `js/iconos.js`: SVG icons for buttons and technique types.

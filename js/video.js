@@ -48,6 +48,10 @@ class Video {
       for (const c in sumas) { const [el, k] = c.split('/').map(Number), z = k * Math.PI / 8; if (el < .5 && Math.abs(Math.cos(z - az)) < .3 && sumas[c] > m) { m = sumas[c]; v = { az: z, el }; } }
       this.mostrar(N - 1);
     }
+    if (this.aLosPies) {   // a lock on the feet is seen from the side of the feet
+      this.mostrar(N - 1); const o = this.f.l[1 - this.quien], P = b => o.B[b].getWorldPosition(new THREE.Vector3()), d = P('LeftFoot').add(P('RightFoot')).multiplyScalar(.5).sub(P('Spine2')); d.y = 0; d.normalize(); let m = -1e9;
+      for (const c in sumas) { const [el, k] = c.split('/').map(Number), z = k * Math.PI / 8, x = sumas[c] / 5 + 6 * Math.min(.8, d.x * Math.sin(z) + d.z * Math.cos(z)); if (x > m) { m = x; v = { az: z, el }; } }
+    }
     this.az0 = v.az; this.el = v.el;
     // distance at every moment, smoothed so that the camera never jumps
     // as close as possible with both bodies inside the picture (30 degrees of view)
