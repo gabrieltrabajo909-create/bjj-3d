@@ -43,6 +43,11 @@ class Video {
     }
     // one angle that shows the start, the middle and above all the end
     const sumas = {}; let v; for (const [x, w] of [[0, .5], [.3, .8], [.5, 1], [.7, 1], [1, 2]]) { this.mostrar(Math.round(x * (N - 1))); v = mejorVista(this.f.l, null, [.4, .62], sumas, w); }
+    if (this.deLado) {   // a throw is seen from the side: across the line that joins the two fighters at the start
+      this.mostrar(0); const [p, q] = this.f.l.map(L => L.B.Hips.getWorldPosition(new THREE.Vector3())), az = Math.atan2(q.x - p.x, q.z - p.z); let m = -1e9;
+      for (const c in sumas) { const [el, k] = c.split('/').map(Number), z = k * Math.PI / 8; if (el < .5 && Math.abs(Math.cos(z - az)) < .3 && sumas[c] > m) { m = sumas[c]; v = { az: z, el }; } }
+      this.mostrar(N - 1);
+    }
     this.az0 = v.az; this.el = v.el;
     // distance at every moment, smoothed so that the camera never jumps
     // as close as possible with both bodies inside the picture (30 degrees of view)

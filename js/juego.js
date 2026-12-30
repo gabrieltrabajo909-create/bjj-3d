@@ -201,7 +201,37 @@ const CAIDA = new Set(['Takedown', 'Sweep']);
 const control = (t, i, k) => { const a = [1, 1]; if (t && CAIDA.has(t.tipo)) a[1 - i] = k < .15 ? 1 - k * 4.3 : k < .7 ? .35 : Math.min(1, .35 + (k - .7) * 2.2); return a; };
 conRuta.rumbo = rumbo;
 const NORMAL = { recoge: 1, lado: 1, arco: .12, rueda: 0 };
+// A throw backwards with the lock on (suplex): drop the hips, lift, arch back with the feet planted, turn in the air and land.
+// c.gira: 1 turns over the shoulder and lands on top · 0 there is no turn and the thrower ends underneath. c.lado: shoulder of the turn
+const LANZA = [   // moment, degrees back, height of the pair, metres back, turn (0..1), arch of the back
+  [0, 0, 0, 0, 0, 0], [.2, -6, -.1, -.03, 0, 10], [.42, 24, .14, .05, 0, -22], [.6, 58, .1, .22, .12, -34], [.76, 84, -.18, .42, .55, -26], [.9, 92, -.5, .5, .96, -6], [1, 92, -.57, .5, 1, 0]];
+function planLanzar(desde, i, c) {
+  const h = rumbo(desde[i]), eje = h.clone().cross(ARRIBA), centro = desde[0].p.clone().add(desde[1].p).multiplyScalar(.5), esc = luch[i].s, Q = (n, a) => new THREE.Quaternion().setFromAxisAngle(n, a);
+  const en = k => {
+    let n = 0; while (n < LANZA.length - 2 && k > LANZA[n + 1][0]) n++;
+    const A = LANZA[n], B = LANZA[n + 1], u = Math.max(0, Math.min(1, (k - A[0]) / (B[0] - A[0]))), pa = LANZA[Math.max(0, n - 1)], pb = LANZA[Math.min(LANZA.length - 1, n + 2)];
+    // smooth curve through the moments (Hermite), so that nothing stops in the air
+    const v = j => { const d = B[0] - A[0], ta = n ? (B[j] - pa[j]) / (B[0] - pa[0]) * d : 0, tb = n < LANZA.length - 2 ? (pb[j] - A[j]) / (pb[0] - A[0]) * d : 0, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * A[j] + (u3 - 2 * u2 + u) * ta + (3 * u2 - 2 * u3) * B[j] + (u3 - u2) * tb; };
+    const cae = Q(eje, v(1) * DEG), largo = ARRIBA.clone().applyQuaternion(cae), rot = Q(largo, Math.PI * v(4) * c.gira * c.lado).multiply(cae), ct = centro.clone().addScaledVector(h, -v(3) * esc); ct.y += v(2) * esc;
+    const planta = Math.max(0, Math.min(1, (.74 - k) / .14)), aire = Math.max(0, Math.min(1, (k - .2) / .1));
+    const out = desde.map((e, j) => {
+      const o = copiarEst(e), f = p => p.clone().sub(centro).applyQuaternion(rot).add(ct); o.p = f(e.p); o.q = rot.clone().multiply(e.q);
+      for (const q in e.obj) { o.obj[q] = f(e.obj[q]); if (o.polo[q]) o.polo[q] = e.polo[q].clone().applyQuaternion(rot); }
+      const suelto = j === i ? 1 - planta : aire; o.enl = o.enl.map(x => x.e.suelo ? { ...x, w: x.w * (1 - suelto) } : x).filter(x => x.w > .01);
+      if (j === i) {
+        o.col[0] += v(5); const dg = v(5) * DEG / 2; o.ang = o.ang.map(x => ({ ...x, a: { ...x.a, lumbar_x: x.a.lumbar_x + dg, dorsal_x: x.a.dorsal_x + dg } }));
+        if (planta > .01) { for (const q of ['pi', 'pd']) o.obj[q].lerp(e.obj[q], planta); o.ang = o.ang.map(x => ({ ...x, sin: new Set([...(x.sin || []), 'pi', 'pd']) })); }
+      }
+      return o;
+    });
+    let baja = 0; out.forEach((e, j) => { const M = luch[j].marcos(e); for (const p of [M.pelvis.p, M.pecho.p, M.cabeza.p]) baja = Math.max(baja, .12 - p.y); });
+    if (baja) out.forEach(e => { e.p.y += baja; for (const q in e.obj) if (e.obj[q].y > .1) e.obj[q].y += baja; });
+    return out;
+  };
+  return { destino: en(1), en };
+}
 function trayecto(desde, destino, c = NORMAL, quien = 0) {
+  if (c.lanza) return planLanzar(desde, quien, c);
   if (c.rueda) return planRodar(desde, destino, quien, c.lado, c.recoge);
   const fin = alinear(destino, desde);
   return { destino: fin, en: k => desde.map((e, i) => mezclar(e, fin[i], k, c.arco, c)) };
@@ -209,13 +239,14 @@ function trayecto(desde, destino, c = NORMAL, quien = 0) {
 // The movements of a technique, one after another, the same for the match, the video and the tests: { dest(from), dur, arco, camino, tec, ruta, exacto }
 const claveRuta = (t, i, exito, pos) => t.id + '|' + pos + '|' + (exito ? 1 : 0) + (i && POSICIONES[pos].neutral ? '|1' : '');   // standing, the two fighters do not stand the same way
 // Movements with no direct way: they go through a position in the middle
-function porEtapas(t, i, exito, st) {
+function porEtapas(t, i, exito, st, rutas) {
   if (exito && t.id === 'guil_media') { const de = id => TECNICAS.find(x => x.id === id); return [...pasosDe(de('reponer_media'), i, true, st), ...pasosDe(de('guil_gc'), i, true, { ...st, pos: 'gc' })].map((p, k, l) => ({ ...p, tec: t, exacto: k === l.length - 1 })); }
   if (!exito && ['guillotina', 'brazo_guil'].includes(t.id)) { const r = resultado(t, i, false, st); return [...pasosDe(t, i, true, st).map(p => ({ ...p, exacto: false })), { dest: () => estPose(r.pos, r.top), dur: 1.4, arco: .1, camino: null, exacto: true }]; }   // almost there, and it gets away
+  if (t.id === 'suplex') { const r = resultado(t, i, exito, st), g = (rutas || [])[1]; return [{ dest: e => e, dur: 2.3, arco: 0, camino: { lanza: 1, gira: exito ? 1 : 0, lado: 1 }, tec: exito ? t : null, exacto: false }, { dest: () => estPose(r.pos, r.top), dur: 1.3 * (g && g.d || 1), arco: .05, camino: g && g.c ? { recoge: g.c[0], lado: g.c[1], arco: g.c[2], rueda: g.c[3] } : null, ruta: g && g.m ? g : null, exacto: true }]; }
   return null;
 }
 function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)]) {
-  const et = porEtapas(t, i, exito, st); if (et) return et;
+  const et = porEtapas(t, i, exito, st, rutas); if (et) return et;
   const pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ dest, dur, arco, camino, ...o }), aca = () => estPose(st.pos, st.top), dest = () => poseFinal(t, i, st.top) || aca();
   for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);   // for example the level change of a takedown
   if (exito) a(dest, t.claves.length ? 1.1 : 1.5, .14, t.camino, { tec: t, exacto: true });
@@ -437,7 +468,7 @@ function nuevoCombate(desde = null) {
   tweens = []; desliz = null; rescate = null; golpeteo = null;
   if (sim && !AUTO) { actual = estPose('pie', 0); sim.listo = false; }
   estado = { pos: 'pie', top: null, en: [100, 100], marca: [0, 0], quieto: [0, 0], turno: 0, activo: 0, pts: [0, 0], fin: false, dec: { total: 0, mejor: 0, buenas: 0 }, hist: [], lecciones: [], log: [] };
-  inicioPelea = desde; if (desde) { estado.pos = desde.pos; estado.top = desde.top; }
+  inicioPelea = desde; if (desde) { estado.pos = desde.pos; estado.top = desde.top; actual = estPose(estado.pos, estado.top); }   // practice starts already in the position
   if (params.get('pos')) { estado.pos = params.get('pos'); estado.top = params.get('yo') === 'bot' ? 1 : 0; estado.en = (params.get('en') || '100,100').split(',').map(Number); actual = estPose(estado.pos, estado.top); }   // test hook: ?pos=montada&yo=bot&en=40,80
   calcularValores(personajes);
   animar(estPose(estado.pos, estado.top), .9).then(() => {});
@@ -595,6 +626,7 @@ function ponerVideo() {
   }
   const fin = t.clase ? null : destinoEn(t, i, exito, st);
   video.contactos = g ? contactos(g, i) : fin && POSTURAS[fin.clave] ? contactosDe(fin) : null;
+  video.deLado = t.id === 'suplex';
   // the steps share the time in which the bodies move
   const mueve = pasos.reduce((a, p) => a + p.dur, 0), total = .4 + pasos.reduce((a, p) => a + p.dur + p.extra, 0), np = exito ? pasosTexto(descT(t)).length : 1; video.cortes = Array.from({ length: np }, (_, k) => k ? (.4 + mueve * k / np) / total : 0);
   document.querySelector('.vid').classList.add('carga'); video.abrir($('vCanvas'), ini, pasos, i);

@@ -116,9 +116,9 @@ N('bl_espalda', 'Jump to the back from the lock', 'Saltar a la espalda desde el 
   'Circle behind, climb and put both hooks in while standing.|Girá atrás, trepá y poné los dos ganchos con el rival parado.',
   'Straight to the best position, but hard to climb.|Directo a la mejor posición, pero cuesta treparse.',
   'Keep your back away and hold the first hook.|No des la espalda y agarrá el primer gancho.');
-N('suplex', 'Lateral drop', 'Caída lateral', 'clinch', 'top', 'cien', 'yo', 2, .22, 'Takedown', { f: .4 }, RIV('cien'), null, 'EST',
-  'Pull tight, throw your hips under and turn over your shoulder.|Apretá fuerte, meté la cadera por debajo y girá sobre tu hombro.',
-  'If the timing is wrong you land underneath.|Si el tiempo es malo, caés vos abajo.',
+N('suplex', 'Suplex (chest to chest)', 'Suplex (pecho contra pecho)', 'clinch', 'top', 'cien', 'yo', 2, .22, 'Takedown', { f: .4 }, RIV('cien'), null, 'EST',
+  'Squeeze the lock and drop your hips under theirs. Lift them off the mat with your legs. Arch back and turn over your shoulder in the air. Land on top, chest to chest.|Apretá el candado y meté la cadera debajo de la suya. Levantalo del piso con las piernas. Arqueate hacia atrás y girá en el aire sobre tu hombro. Caé arriba, pecho contra pecho.',
+  'The turn is everything: if you do not turn in the air, you land underneath.|El giro lo es todo: si no girás en el aire, caés vos abajo.',
   'Drop your weight and block the far hip.|Bajá el peso y bloqueá la cadera lejana.', { c: 11 });
 N('whizzer', 'Whizzer and break away', 'Whizzer y separarse', 'clinch', 'bot', 'pie', null, 0, .30, 'Escape', { f: .2 }, null, null, 'EST',
   'Overhook deep, push the hips away and circle out.|Brazo por encima bien profundo, empujá la cadera y salí en círculo.',
