@@ -9,7 +9,7 @@ function pasosTexto(txt) {
   let p = txt.replace(/\.$/, '').split(/(?<=[.;:])\s+|,\s+(?=(?:and|then|y|e|después|luego)\s)|,\s+/).map(x => x.replace(/[.;:,]$/, '').trim()).filter(Boolean);
   const largo = x => x.split(' ').length;
   // very short pieces join their neighbour, and never more than four
-  for (;;) { let k = -1, m = 1e9; for (let j = 0; j + 1 < p.length; j++) { const n = largo(p[j]) + largo(p[j + 1]); if ((Math.min(largo(p[j]), largo(p[j + 1])) < 4 || p.length > 4) && n < m) { m = n; k = j; } } if (k < 0) break; p.splice(k, 2, p[k] + ', ' + p[k + 1]); }
+  for (;;) { let k = -1, m = 1e9; for (let j = 0; j + 1 < p.length; j++) { const n = largo(p[j]) + largo(p[j + 1]); if ((Math.min(largo(p[j]), largo(p[j + 1])) < 4 || p.length > 4) && n < m) { m = n; k = j; } } if (k < 0) break; p.splice(k, 2, p[k] + ', ' + p[k + 1][0].toLowerCase() + p[k + 1].slice(1)); }
   // long pieces with two actions ("lift it and turn") are two steps
   for (let j = 0; j < p.length && p.length < 4; j++) { const m = /^(.*?\S)\s(?:and|y|e)\s(?!(?:the|your|their|a|an|one|both|its|his|her|el|la|las|los|su|sus|tu|tus|un|una|otra|otro|other|knees|hands|rodillas|manos|codos|elbows|back|down|up|con|de|del|al|por|low|heavy|atrás|abajo|arriba|en)\s)(\S+\s.*)$/.exec(p[j]); if (m && largo(m[1]) > 2 && largo(m[2]) > 2) p.splice(j, 1, m[1], m[2]); }
   return p.map(x => x.replace(/,? (and|y)$/, '').replace(/^(and then|and|then|y después|y luego|y|después|luego) /i, '')).map(x => x[0].toUpperCase() + x.slice(1));
