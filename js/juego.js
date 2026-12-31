@@ -252,7 +252,7 @@ function porEtapas(t, i, exito, st, rutas) {
 function pasosDe(t, i, exito, st, rutas = RUTAS[claveRuta(t, i, exito, st.pos)] || (exito && FINAL[t.id] && FINAL[t.id].includes('via=') && [{ ...rutaGesto(FINAL[t.id]), b: .62, d: 1.6 }])) {
   const et = porEtapas(t, i, exito, st, rutas); if (et) return et;
   const pasos = [], a = (dest, dur, arco, camino, o = {}) => pasos.push({ dest, dur, arco, camino, ...o }), aca = () => estPose(st.pos, st.top), dest = () => poseFinal(t, i, st.top) || aca();
-  for (const k of t.claves) a(() => estPose(k, POSES[k].A ? i : st.top), .75, .06);   // for example the level change of a takedown
+  for (const k of t.claves) a(...(k.g ? [e => hacerGesto(k.g, k.pose ? estPose(k.pose, i) : aca(), i, luch), k.d || .9, .06, null, { agarre: true }] : k.a ? [e => alinear(estPose(k.a, i), e).map((x, j) => mezclar(e[j], x, k.f, 0)), k.d || .9, .06] : [() => estPose(k, POSES[k].A ? i : st.top), .75, .06]));   // for example the grips or the level change before a takedown (mapa.js)
   if (exito) a(dest, t.claves.length ? 1.1 : 1.5, .14, t.camino, { tec: t, exacto: true });
   else {
     const r = resultado(t, i, false, st), mueve = r.pos !== st.pos || r.top !== st.top;
@@ -503,6 +503,7 @@ const NOTA_MARCA = {
   [M.defSub]: ['defending submissions', 'defiende las sumisiones'], [M.defPos]: ['blocking changes of position', 'bloquea los cambios de posición'],
   [M.hold]: ['settled and heavy', 'acomodado y pesado'], [M.prepSub]: ['submission set up', 'sumisión preparada'], [M.prepPos]: ['next move set up', 'movimiento preparado'],
 };
+const marcaMapa = t => t.mapa ? `<span class="demapa">${icono('mapa')}${tr('My map', 'Mi mapa')}</span>` : '';
 let verPct = false, pestana = 'atacar', repintarPanel = () => {};
 function iniciarTurno() {
   if (estado.fin) return;
@@ -537,13 +538,13 @@ function pintarTurno(i, ops) {
   $('intenciones').innerHTML = tabs.map(k => `<button role="tab" data-k="${k}" class="${k === pestana ? 'on' : ''} ${grupos[k] ? '' : 'nada'}" aria-selected="${k === pestana}" style="--c:${INT[k].color}" title="${tr(...INT[k].d)}">${icono(INT[k].ic)}${tr(...INT[k].n)}</button>`).join('');
   $('intenciones').querySelectorAll('button').forEach(b => b.onclick = () => { pestana = b.dataset.k; pintarTurno.tocada = true; pintarTurno(i, ops); $('opciones').scrollTop = 0; });
   const cont = $('opciones'); cont.innerHTML = '';
-  const lista = grupos[pestana] || [];
+  const lista = (grupos[pestana] || []).slice().sort((a, b) => (b.mapa || 0) - (a.mapa || 0));   // first the ones the user knows from the map
   if (!lista.length) cont.innerHTML = `<p class="nadie">${tr(...INT[pestana].no)}</p>`;
   const mejor = ajustes.pista ? ops.reduce((a, b) => Q(b, i) > Q(a, i) ? b : a) : null;
   for (const t of lista) {
     const p = P(t, i), w = document.createElement('div');
     w.className = 'opw' + (t === mejor ? ' pista' : '');
-    w.innerHTML = `<div class="f0"><button class="op">${destinoDe(t, i, true) ? `<span class="mini" style="--c:${(TIPOS[t.tipo] || {}).color || '#4cc9f0'}"><img alt="">${iconoTipo(t.tipo)}<span class="play">${icono('ver')}</span></span>` : iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${nomT(t)}</span>
+    w.innerHTML = `<div class="f0"><button class="op">${destinoDe(t, i, true) ? `<span class="mini" style="--c:${(TIPOS[t.tipo] || {}).color || '#4cc9f0'}"><img alt="">${iconoTipo(t.tipo)}<span class="play">${icono('ver')}</span></span>` : iconoTipo(t.tipo)}<span class="cuerpo"><span class="n">${nomT(t)}</span>${marcaMapa(t)}<span class="que">${descT(t)}</span>
         <span class="sub"><span class="gasto" title="${tr('Energy it costs', 'Energía que gasta')}">${icono('rayo')}${t.clase === 'hold' || t.clase === 'esperar' ? '+' : costo(t)}</span> · ${nomTipo(t.tipo)}${t.pts ? ' · +' + t.pts : ''}${t.clase ? '' : ' · ' + textoResultado(t, i)}</span></span>
         ${verPct ? `<span class="pctc"><span class="pct">${pct(p)}</span><span class="barrita"><i style="width:${p * 100}%;background:${colorPct(p)}"></i></span></span>` : ''}</button>
       <button class="mas" title="${tr('What is it?', '¿Qué es?')}" aria-label="${tr('Details', 'Detalles')}">${icono('info')}</button></div>`;
@@ -605,7 +606,7 @@ function destinoEn(t, i, exito, st) {
 function pintarFicha() {
   if (!ficha) return;
   const { t, i, st, jugable } = ficha, rol = rolEn(st.pos, st.top, i), si = destinoEn(t, i, true, st), sub = t.a === 'SUB';
-  $('tecTit').innerHTML = `${iconoTipo(t.tipo)}<span>${nomT(t)}</span>`;
+  $('tecTit').innerHTML = `${iconoTipo(t.tipo)}<span>${nomT(t)} ${marcaMapa(t)}</span>`;
   $('vSel').innerHTML = t.clase ? '' : [[true, 'var(--bien)', tr('If it works', 'Si sale')], [false, 'var(--mal)', tr('If it fails', 'Si falla')]].map(([k, c, n]) => `<button data-k="${k ? 1 : ''}" class="${k === ficha.exito ? 'on' : ''}" style="--c:${c}">${n}</button>`).join('');
   $('vSel').querySelectorAll('button').forEach(b => b.onclick = () => { ficha.exito = !!b.dataset.k; pintarFicha(); ponerVideo(); });
   const cs = si ? contactosDe(si).filter(c => c.i === i) : t.clase && video ? (fotos.preparar(), contactos(gesto(t, i, estPose(st.pos, st.top), fotos.l), i).map((c, k) => ({ ...c, k })).filter(c => c.i === i)) : [], f = factores(t, i, st), r = !sub && si ? resultado(t, i, true, st) : null;
@@ -903,7 +904,7 @@ function pintarFichas() {
 }
 
 // ---------- Biblioteca ----------
-let tecPct = false;
+let tecPct = false, soloMapa = false;
 function pintarTecnicas() {
   const sel = $('selPos'), sin = $('selInt'), v = sel.value, w = sin.value;
   sel.innerHTML = `<option value="">${tr('All positions', 'Todas las posiciones')}</option>` + Object.keys(POSICIONES).map(k => `<option value="${k}">${nomP(k)}</option>`).join(''); sel.value = v;
@@ -912,15 +913,17 @@ function pintarTecnicas() {
   $('bTecPct').classList.toggle('primario', tecPct);
   $('fuentes').innerHTML = Object.entries(FUENTES).map(([k, f]) => `<p><b>${f.corto}:</b> ${tr(f.largo, FUENTE_ES[k])}</p>`).join('');
   const lista = [];
-  for (const p in POSICIONES) if (!v || v === p) for (const t of TECNICAS) if (t.desde.includes(p) && (!w || intencion(t, p) === w)) lista.push([t, p]);
+  for (const p in POSICIONES) if (!v || v === p) for (const t of TECNICAS) if (t.desde.includes(p) && (!soloMapa || t.mapa) && (!w || intencion(t, p) === w)) lista.push([t, p]);
+  if (!soloMapa) lista.sort((a, b) => a[1] === b[1] ? (b[0].mapa || 0) - (a[0].mapa || 0) : 0);
+  $('bSoloMapa').innerHTML = icono('mapa') + tr('My map', 'Mi mapa'); $('bSoloMapa').classList.toggle('primario', soloMapa); $('bSoloMapa').setAttribute('aria-pressed', soloMapa);
   const total = TECNICAS.filter(t => !t.clase).length;
-  $('cuentaTec').textContent = tr(`${lista.length} options shown · ${total} techniques and ${TECNICAS.length - total} ways to hold, defend and set up. Some appear in several positions.`, `${lista.length} opciones · ${total} técnicas y ${TECNICAS.length - total} formas de aguantar, defender y preparar. Algunas aparecen en varias posiciones.`);
+  $('cuentaTec').textContent = soloMapa ? tr(`${lista.length} from your map`, `${lista.length} de tu mapa`) : tr(`${lista.length} options shown · ${total} techniques and ${TECNICAS.length - total} ways to hold, defend and set up. Some appear in several positions.`, `${lista.length} opciones · ${total} técnicas y ${TECNICAS.length - total} formas de aguantar, defender y preparar. Algunas aparecen en varias posiciones.`);
   $('tablaTec').innerHTML = lista.map(([t, p]) => {
     const rol = t.rol === 'n' ? '' : ` (${t.rol === 'top' ? tr('top', 'arriba') : tr('bottom', 'abajo')})`, res = t.clase ? '' : ' → ' + (t.a === 'SUB' ? tr('submission', 'sumisión') : nomP(t.a));
-    return `<div class="tec"><div class="fila1">${iconoTipo(t.tipo)}<div class="cuerpo"><div class="n">${nomT(t)}</div>
+    return `<div class="tec"><div class="fila1">${iconoTipo(t.tipo)}<div class="cuerpo"><div class="n">${nomT(t)}</div>${marcaMapa(t)}
       <div class="sub">${nomTipo(t.tipo)} · ${nomP(p)}${rol}${res}${tecPct ? ' · ' + pct(t.p) : ''}${t.pts ? ' · +' + t.pts : ''}${t.clase ? '' : ` · <span class="desde" title="${tr('The opponent uses it from this belt on', 'El rival la usa desde este cinturón')}">${dibujoCinto(t.cinto)}</span>`}</div></div>
       <button data-ver="${t.id}" data-pos="${p}">${icono('ver')}${tr('Watch', 'Ver')}</button></div>
-      <details><summary>${tr('What, why, defense', 'Qué, para qué, defensa')}</summary><p>${descT(t)}</p><p><b>${tr('Why', 'Para qué')}:</b> ${tipT(t)}</p>${t.clase ? '' : `<p><b>${tr('Defense', 'Defensa')}:</b> ${defT(t)}</p><p class="peq">${tr('Source', 'Fuente')}: ${t.src === 'EST' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`}</details></div>`;
+      <p class="que todo">${descT(t)}</p><details><summary>${tr('Why it works and how to stop it', 'Para qué sirve y cómo se defiende')}</summary><p><b>${tr('Why', 'Para qué')}:</b> ${tipT(t)}</p>${t.clase ? '' : `<p><b>${tr('Defense', 'Defensa')}:</b> ${defT(t)}</p><p class="peq">${tr('Source', 'Fuente')}: ${t.src === 'EST' ? tr('Estimate', 'Estimación') : FUENTES[t.src].corto}</p>`}</details></div>`;
   }).join('');
   $('tablaTec').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verTecnica(TECNICAS.find(t => t.id === b.dataset.ver), b.dataset.pos));
 }
@@ -947,6 +950,7 @@ const pintarAgarres = () => { $('agarres').innerHTML = listaAgarres(verAgarres()
 $('bAgarres').innerHTML = icono('mano');
 $('bAgarres').onclick = () => { const on = $('panel').classList.toggle('agarres'); $('bAgarres').classList.toggle('on', on); if (on) pintarAgarres(); };
 $('bPct').onclick = () => { verPct = !verPct; repintarPanel(); };
+$('bSoloMapa').onclick = () => { soloMapa = !soloMapa; pintarTecnicas(); };
 $('bTecPct').onclick = () => { tecPct = !tecPct; pintarTecnicas(); };
 $('bMenu').onclick = () => abrir('menu');
 $('menu').onclick = e => { if (e.target.closest('button') || e.target === $('menu')) cerrar('menu'); };
@@ -1008,9 +1012,9 @@ if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way aro
     const paso = (est, llega, ay) => { const c = est.map(copiarEst), J = resolverContactos(c, L); L.forEach((l, i) => l.aplicar(c[i], J[i])); S.ponerEnlaces(est.flatMap((x, i) => (x.enl || []).map(y => ({ i, e: y.e, w: y.w })))); S.llega = llega; const r = L.map((l, i) => S.referencia(l, est[i])); S.paso(r, .02, ay); return r; };
     let e0 = e; if (v) { const z = k => .05 * Math.sin(k * 12.9 + v * 78.2); e0 = e.map((x, i) => { const o = copiarEst(x); o.p.x += z(i); o.p.z += z(i + 3); return o; }); }
     for (let q = 0; q < .4; q += .02) paso(e0, false, [1, 1]);
-    muestras = []; if (lindo) mirar(); let r, cu = 0; for (const p of pasosDe(t, yo, ok, st, rutas)) { const pl = planDe(p, e, yo), D = p.dur + (p.exacto ? 1 : 0); for (let q = 0; q < D; q += .02) { const k = Math.min(1, q / p.dur); r = paso(pl.en(k), k > .85 && !!p.exacto, control(p.tec, yo, k)); if (lindo && ++cu % 5 === 0) mirar(); } e = pl.destino; }
+    muestras = []; if (lindo) mirar(); let r, cu = 0, lejosAg = 0; for (const p of pasosDe(t, yo, ok, st, rutas)) { const pl = planDe(p, e, yo), D = p.dur + (p.exacto ? 1 : 0); for (let q = 0; q < D; q += .02) { const k = Math.min(1, q / p.dur); r = paso(pl.en(k), k > .85 && !!p.exacto, control(p.tec, yo, k)); if (lindo && ++cu % 5 === 0) mirar(); } e = pl.destino; if (p.agarre) S.enl.forEach(y => { if (y.i !== yo) return; const { pa, pb } = S.extremos(y); const d = pa.distanceTo(pb); lejosAg += 250 * Math.max(0, d - .05); if (d > .06) (probar.det = probar.det || []).push((y.e.txt || '?').trim() + ' ' + (d * 100).toFixed(0) + 'cm'); }); }
     if (lindo) vuelo = medir();
-    return S.nota(r) + (lindo ? 90 : 50) * Math.max(0, S.lejos(r) - (lindo ? .75 : .85));
+    return S.nota(r) + lejosAg + (lindo ? 90 : 50) * Math.max(0, S.lejos(r) - (lindo ? .75 : .85));
   };
   const gen = () => rutaAlAzar(azar);
   const muta = g => { const o = { ...g }, q = gen(); for (const k of ['s', 'r', 'y', 'a', 'b', 'd']) if (azar() < .22) o[k] = q[k]; if (azar() < .75) { const x = [...o.m]; for (let j = 0; j < 1 + azar() * 2; j++) { const c = Math.floor(azar() * 8); x[c] = azar() < .3 ? '0' : q.m[c]; } o.m = x.join(''); } if (azar() < .12) o.c = [de([0, .5, 1]), de([1, -1]), de([.14, .3]), 0]; return o; };
@@ -1036,9 +1040,11 @@ if (params.has('rutas')) {   // ?rutas=n/m&pruebas=N&tope=T: looks for a way aro
       if (n0 > TOPE) for (; hechas < N && mejor.n > TOPE * .6; hechas++) {
         let R; if (hechas < N * .4 || !mejor.R) { R = Array(np).fill(null); if (mejor.R) mejor.R.slice(0, np).forEach((g, j) => { R[j] = g; }); R[np - 1] = gen(); if (np > np0 && azar() < .4) R[np0 - 1] = gen(); if (np0 > 1 && azar() < .5) R[0] = { ...gen(), ...(ok ? {} : { f: de([.15, .3, .45]) }) }; }
         else { R = mejor.R.map(g => g && { ...g }); while (R.length < np) R.push(gen()); const j = np > 1 && azar() < .4 ? Math.floor(azar() * (np - 1)) : np - 1; R[j] = R[j] ? muta(R[j]) : gen(); if (np0 > 1 && azar() < .1) R[0] = null; }
+        const otra = RUTAS[claveRuta(t, yo, !ok, pos)], nc = t.claves.length; if (hechas < 1 && nc && otra) { R = mejor.R ? [...mejor.R] : Array(np).fill(null); for (let j = 0; j < nc; j++) R[j] = otra[j] || null; }   // the first steps are the same when it works and when it fails
         const x = nota(R), c = x + feo(R); if (c < mejor.c) mejor = { n: x, c, R };
         if (hechas % 5 === 0) await new Promise(r => setTimeout(r));
       }
+      probar.det = []; probar(t, st, ok, mejor.R, 0, yo); console.log('DET', id, S.lejos(L.map((l, i) => S.referencia(l, estPose(resultado(t, yo, ok, st).pos || t.anim, topDe(t, yo, st.top))[i])))?.toFixed(2), probar.det.join(' · '));
       console.log('RUTA', id, mejor.n.toFixed(0), n0.toFixed(0), hechas, JSON.stringify(mejor.R).replace(/"/g, "'")); await new Promise(r => setTimeout(r));
     }
     console.log('LISTO'); })();

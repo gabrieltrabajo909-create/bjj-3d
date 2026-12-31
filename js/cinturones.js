@@ -12,7 +12,7 @@ const CINTOS = [
 ];
 // First belt that uses each technique; the ones that are not here start at blue
 const CINTO_DE = [
-  `doble simple snap tirar kneetap clinch_bl bl_derribo whizzer tirar_clinch tijera cadera triangulo armbar_gc kimura_gc guil_gc abrir apilar cerrar levantar toreando rodilla_pas salir_ga
+  `doble_cabeza cuello_piso cuello_pierna trampa_mont reversal doble simple snap tirar kneetap clinch_bl bl_derribo whizzer tirar_clinch tijera cadera triangulo armbar_gc kimura_gc guil_gc abrir apilar cerrar levantar toreando rodilla_pas salir_ga
    reponer_media pase_media montar rodilla_t americana_cien kimura_cien gamba_cien tortuga_cien guardia_cien puente_cien cien_ns guardia_ns media_ns montar_rod cien_rod empujar_rod media_rod
    armbar_mont americana_mont upa codo_rodilla mataleon remontar escape_esp tomar_esp cien_tort parar_tort media_tort guillotina go_behind postura guardia_frente gancho gc_mar aplanar salir_mar
    sacar_gancho recto rasp_ashi escape_ashi rasp_silla sacar_silla rasp_50 salir_50`,

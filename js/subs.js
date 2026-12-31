@@ -52,7 +52,7 @@ Object.assign(POSES, {
     },
   }),
 
-  // ---- Media guardia y cien kilos (ataca T) ----
+  // ---- Media guardia y side control (ataca T) ----
   sub_kata_media: derivar('media', {
     T: { mi: { f: 'o:cabeza', p: [-.13, -.05, -.03] }, md: { f: 'o:cabeza', p: [0, -.06, -.12] }, cue: [20, 0, 0] },
     B: { md: { f: 'pecho', p: [.1, .3, .12], polo: [-.5, .5, .3] } },
@@ -150,6 +150,31 @@ Object.assign(POSES, {
     B: {
       raiz: { p: [0, .88, .25], r: [-8, 180, 0] }, col: [-5, 0, 0], cue: [10, 0, 0],
       pi: { f: 'suelo', p: [.17, .08, 0] }, pd: { f: 'suelo', p: [-.17, .08, -.1] },
+      mi: { f: 'o:pecho', p: [-.1, .1, -.15] }, md: { f: 'o:pecho', p: [.1, .1, -.15] },
+    },
+  },
+  // The two double legs of the map: head down beside the hip, and arms crossed (each hand on the opposite leg)
+  k_tiro_bajo: {
+    A: {
+      raiz: { p: [.1, .47, -.24], r: [66, 0, 0] }, col: [22, 0, 0], cue: [-4, 0, 0],
+      pi: { f: 'suelo', p: [.2, .06, .24], polo: [0, 0, 1] }, pd: { f: 'suelo', p: [-.12, .05, -.55], polo: [0, -.6, 1] },
+      mi: { f: 'o:pelvis', p: [-.14, -.42, -.1] }, md: { f: 'o:pelvis', p: [.14, -.42, -.1] },
+    },
+    B: {
+      raiz: { p: [0, .86, .27], r: [4, 180, 0] }, col: [14, 0, 0], cue: [10, 0, 0],
+      pi: { f: 'suelo', p: [.17, .08, 0] }, pd: { f: 'suelo', p: [-.17, .08, -.1] },
+      mi: { f: 'o:pecho', p: [-.1, .1, -.15] }, md: { f: 'o:pecho', p: [.1, .1, -.15] },
+    },
+  },
+  k_tiro_cruz: {
+    A: {
+      raiz: { p: [0, .54, -.22], r: [46, 0, 0] }, col: [22, 0, 0], cue: [-30, 0, 0],
+      pi: { f: 'suelo', p: [.18, .06, .28], polo: [0, 0, 1] }, pd: { f: 'suelo', p: [-.18, .05, -.47], polo: [0, -.6, 1] },
+      mi: { f: 'o:pelvis', p: [.1, -.34, .08] }, md: { f: 'o:pelvis', p: [-.1, -.3, .1] },
+    },
+    B: {
+      raiz: { p: [0, .88, .27], r: [-6, 180, 0] }, col: [0, 0, 0], cue: [10, 0, 0],
+      pi: { f: 'suelo', p: [.12, .08, 0] }, pd: { f: 'suelo', p: [-.12, .08, -.06] },
       mi: { f: 'o:pecho', p: [-.1, .1, -.15] }, md: { f: 'o:pecho', p: [.1, .1, -.15] },
     },
   },

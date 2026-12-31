@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/gabrieltrabajo909-create/bjj-3d/mai
 - **Phone-first screen**: compact score bar, the move list at the bottom (it folds away while the fighters move),
   a symbol for every technique type, and the coach's notes with a Continue button. Menu and match history behind icons.
 - **17 positions** (standing, body lock clinch, closed, open, half, butterfly and De la Riva guard, side control, north-south,
-  knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **217 No-Gi techniques** (nothing that needs a jacket or a belt) and 147 ways to
+  knee on belly, mount, back control, turtle, front headlock, ashi garami, saddle, 50/50), **225 No-Gi techniques** (nothing that needs a jacket or a belt) and 147 ways to
   hold, defend and set up.
 - **Exact positions**: each of the 17 positions and 38 submissions declares its contacts (which hand holds which wrist, where
   each hook goes, how the legs lock) and was solved with the physics engine until they closed. In a match the bodies move with physics.
@@ -82,6 +82,7 @@ Where no published data exists the rate is an estimate calibrated with those ave
 No build step: `index.html` + `js/`. Three.js r147 is bundled so it works offline.
 
 - `js/datos.js`: positions, techniques, rates, tips, defenses and sources (add a technique with one `T(...)` line).
+- `js/mapa.js`: the techniques of the user's movement map (names, the ones that were missing, and the grips before each takedown). They carry a mark and come first in the lists.
 - `js/tecnicas2.js`: six more positions and more techniques, in both languages. `js/es.js`: Spanish texts of the first ones.
 - `js/gestos.js`: what the hands and feet do when holding, defending or setting up.
 - `js/acciones.js`: holding, defending and setting up. `js/reglas.js`: chances, energy and value iteration (no drawing).

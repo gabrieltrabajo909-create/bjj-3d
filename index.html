@@ -59,7 +59,12 @@
   .op { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px; border-radius: 12px; flex: 1; min-width: 0; background: transparent; border: none; }
   .op:hover { background: #2c3f72; }
   .op .cuerpo { flex: 1; min-width: 0; }
-  .op .n { font-weight: 650; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op .n { font-weight: 650; display: block; line-height: 1.25; }
+  .que { font-size: 12.5px; line-height: 1.35; color: #c9d3e6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0; }
+  .que.todo { display: block; font-size: 13px; margin: 8px 0 0; }
+  .demapa { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; line-height: 1; color: #ffd166; vertical-align: middle; }
+  .demapa .ic { width: 13px; height: 13px; }
+  #bSoloMapa { display: inline-flex; align-items: center; gap: 6px; } #bSoloMapa .ic { width: 16px; height: 16px; }
   .op .sub { font-size: 12px; color: var(--tenue); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .op .pctc { text-align: right; flex: none; width: 52px; }
   .op .pct { font-weight: 800; font-size: 18px; display: block; }
@@ -312,7 +317,7 @@
 <div class="modal" id="mTecnicas"><div class="caja">
   <button class="x" data-cierra="mTecnicas" title="Close" data-tes="Cerrar"></button>
   <h2 data-ic="libro" data-es="Biblioteca de técnicas">Technique library</h2>
-  <div id="filtro"><select id="selPos"></select> <select id="selInt"></select> <button id="bTecPct" class="chico" data-es="Mostrar %">Show %</button> <span class="peq" id="cuentaTec"></span></div>
+  <div id="filtro"><select id="selPos"></select> <select id="selInt"></select> <button id="bSoloMapa" class="chico"></button> <button id="bTecPct" class="chico" data-es="Mostrar %">Show %</button> <span class="peq" id="cuentaTec"></span></div>
   <div id="tablaTec"></div>
   <h3 data-es="Fuentes de las estadísticas">Sources for the statistics</h3>
   <div id="fuentes" class="peq"></div>
@@ -369,6 +374,7 @@
 <script src="js/datos.js"></script>
 <script src="js/tecnicas2.js"></script>
 <script src="js/es.js"></script>
+<script src="js/mapa.js"></script>
 <script src="js/gestos.js"></script>
 <script src="js/acciones.js"></script>
 <script src="js/reglas.js"></script>

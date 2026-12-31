@@ -27,7 +27,7 @@ const FUENTE_ES = {
   EST: 'Estimación propia, calibrada con los promedios medidos de cada categoría (derribos 31-37%, raspados 35-36%, pases 23-27%, sumisiones 15-18%).',
   IBJJF: 'Puntos del reglamento IBJJF: derribo 2, raspado 2, rodilla en la panza 2, pase 3, montada 4, espalda 4.',
   GC: 'Promedio de los porcentajes publicados por The Grappling Conjecture en 2023, 2024 y 2025. Derribos 32-37%, raspados 35-36%, pases 23-27%, sumisiones 15-18%.',
-  POS: 'Cuántas veces cada posición terminó en sumisión (2023-2025): espalda 35-42%, saddle 16-20%, 50/50 14-18%, montada 8-11%, cien kilos 3-6%, rodilla en la panza 0%.',
+  POS: 'Cuántas veces cada posición terminó en sumisión (2023-2025): espalda 35-42%, saddle 16-20%, 50/50 14-18%, montada 8-11%, side control 3-6%, rodilla en la panza 0%.',
   M24: 'Lamas y otros (2024): análisis de Markov del no-gi de élite. Después de tomar la espalda, la probabilidad de ir directo a un intento de sumisión es 0,45, la más alta de todas.',
   FAT: 'Estudios de cansancio: en competencia el lactato sube de unos 4 a 10-15 mmol/L y baja la fuerza de agarre. Muestran QUE uno se cansa; los números exactos de energía del juego son reglas del juego.',
 };
@@ -44,6 +44,8 @@ const AYUDA = {
   <p>Then choose the technique. The success chance is <b>hidden</b>, so you learn to judge it yourself. The <b>%</b> button shows it for that turn. After every choice the <b>coach</b> tells you the chance and if there was something better.</p>
   <h3>Who holds what, and where you are going</h3>
   <p>The <b>numbers on the bodies</b> mark every grip, hook and lock, in the color of the fighter who makes it. The <b>hand</b> button reads them out. The small picture on each move is the position it takes you to. <b>Tap the picture</b> to watch the whole movement with its steps explained (tap a step to jump to it, and the speed button to change it), both when it works and when it fails, and to read why it can work. Tap the name to do it. The <b>i</b> at the top explains the position. Drag to turn the camera, pinch to zoom.</p>
+  <h3>My map</h3>
+  <p>The techniques with the <b>map</b> mark are the ones in your movement map, with the same names. They come first in every list, and in <b>Techniques</b> the My map button shows only those.</p>
   <h3>The opponent's belt</h3>
   <p>White, blue, purple, brown or black: tap the <b>belt</b> next to the opponent's name to change it. Each belt has its own techniques: a white belt only knows the basics, a brown belt attacks with heel hooks. Higher belts also choose better and execute better.</p>
   <h3>Energy</h3>
@@ -59,10 +61,12 @@ const AYUDA = {
   <p>Después elegís la técnica. La probabilidad está <b>escondida</b>, para que aprendas a calcularla vos. El botón <b>%</b> la muestra por ese turno. Después de cada elección el <b>entrenador</b> te dice la probabilidad y si había algo mejor.</p>
   <h3>Quién agarra qué, y a dónde vas</h3>
   <p>Los <b>números sobre los cuerpos</b> marcan cada agarre, gancho y candado, con el color del que lo hace. El botón de la <b>mano</b> los explica. La foto chica de cada movimiento es la posición a la que te lleva. <b>Tocá la foto</b> para ver el movimiento entero con sus pasos explicados (tocá un paso para ir a él, y el botón de velocidad para cambiarla), cuando sale y cuando falla, y para leer por qué puede salir. Tocá el nombre para hacerlo. La <b>i</b> de arriba explica la posición. Arrastrá para girar la cámara y pellizcá para acercar.</p>
+  <h3>Mi mapa</h3>
+  <p>Las técnicas con la marca del <b>mapa</b> son las de tu mapa de movimientos, con los mismos nombres. Aparecen primero en cada lista, y en <b>Técnicas</b> el botón Mi mapa muestra solo esas.</p>
   <h3>El cinturón del rival</h3>
   <p>Blanco, azul, violeta, marrón o negro: tocá el <b>cinturón</b> al lado del nombre del rival para cambiarlo. Cada cinturón tiene sus técnicas: el blanco solo sabe lo básico, el marrón ataca con llaves de talón. Los más altos también eligen mejor y ejecutan mejor.</p>
   <h3>Energía</h3>
-  <p>La barra debajo de cada nombre es la energía. Cada técnica gasta energía, y defenderse también. Estar debajo de la montada o de cien kilos te cansa todos los turnos. El que está cansado ataca peor y defiende peor, así que <b>aguantar</b> en una buena posición para cansar al otro es un plan de verdad. Tres veces seguidas en el mismo lugar es falta de combatividad: 2 puntos para el rival.</p>
+  <p>La barra debajo de cada nombre es la energía. Cada técnica gasta energía, y defenderse también. Estar debajo de la montada o de side control te cansa todos los turnos. El que está cansado ataca peor y defiende peor, así que <b>aguantar</b> en una buena posición para cansar al otro es un plan de verdad. Tres veces seguidas en el mismo lugar es falta de combatividad: 2 puntos para el rival.</p>
   <h3>Defender y preparar</h3>
   <p><b>Defender</b> hace mucho menos probable la próxima sumisión, o el próximo cambio de posición, del rival. <b>Preparar</b> hace más probable tu próximo movimiento, pero en el medio juega el otro.</p>
   <h3>Puntos</h3>

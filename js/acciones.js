@@ -17,8 +17,8 @@ const ACC = {
     ['hold', 'Circle and breathe|Moverse en círculo y respirar', 'Keep moving, light grips, long exhale. Make the opponent chase you.|Seguí en movimiento, agarres livianos, exhalá largo. Que te persiga.'],
     ['defPos', 'Low stance, ready to sprawl|Base baja, listo para el sprawl', 'Hips back, elbows in and a hand on the arm to feel the shot, ready to throw the legs back.|Cadera atrás, codos adentro y una mano en su brazo para sentir la entrada, listo para tirar las piernas atrás.'],
     ['defSub', 'Chin down, hands in|Mentón abajo, manos adentro', 'Neck hidden and both hands on the arms above the elbows: no guillotine, no flying attack.|Cuello escondido y las dos manos en sus brazos, arriba del codo: ni guillotina ni ataques voladores.'],
-    ['prepPos', 'Russian tie (two-on-one)|Agarre ruso (dos contra uno)', 'Both hands on one arm, head on the shoulder: the opponent cannot square up.|Las dos manos en un brazo y la cabeza en el hombro: el rival no puede ponerse de frente.'],
-    ['prepSub', 'Collar tie, head down|Agarrar la nuca y bajar la cabeza', 'Hand behind the neck, elbow on the chest, and pull the head down.|Mano en la nuca, codo en el pecho y bajale la cabeza.']],
+    ['prepPos', 'Russian arm control (two hands on one arm)|Russian arm control (dos manos en un brazo)', 'Both hands on one arm, head on the shoulder: the opponent cannot square up.|Las dos manos en un brazo y la cabeza en el hombro: el rival no puede ponerse de frente.'],
+    ['prepSub', 'Collar tie (hand behind the neck)|Collar tie (mano en la nuca)', 'Hand behind the neck, elbow on the chest, and pull the head down.|Mano en la nuca, codo en el pecho y bajale la cabeza.']],
   'clinch/top': [
     ['hold', 'Squeeze and lean|Apretar y colgar el peso', 'Hands locked, head tight, let your weight hang on the lower back.|Manos cerradas, cabeza pegada, dejá caer tu peso en la zona lumbar.'],
     ['defPos', 'Head and hips tight|Cabeza y cadera pegadas', 'No space between the hips: no throw and no exit.|Sin espacio entre las caderas: ni proyección ni salida.'],
@@ -128,7 +128,7 @@ const ACC = {
     ['defPos', 'Stop the leg from climbing|Frenar la pierna', 'A hand against the thigh stops the high mount and the back.|Una mano contra el muslo frena la montada alta y la espalda.'],
     ['prepPos', 'Trap an arm and a foot|Atrapar un brazo y un pie', 'Same side, before the bridge.|Del mismo lado, antes del puente.']],
   'espalda/top': [
-    ['hold', 'Seatbelt and body triangle|Cinturón de seguridad y triángulo de cuerpo', 'Chest glued, legs squeeze the belly on every breath.|Pecho pegado, las piernas aprietan la panza en cada respiración.'],
+    ['hold', 'Body triangle|Triángulo de cuerpo', 'Chest glued, legs squeeze the belly on every breath.|Pecho pegado, las piernas aprietan la panza en cada respiración.'],
     ['defPos', 'Follow the hips, choking side down|Seguir la cadera, lado del ahorque abajo', 'Stay on the choking arm side and re-hook.|Quedate del lado del brazo que ahorca y volvé a enganchar.'],
     ['prepSub', 'Trap a hand with the leg|Atrapar una mano con la pierna', 'With one defending hand less, the choke goes in.|Con una mano menos defendiendo, entra la estrangulación.'],
     ['defSub', 'Uncross the feet|Descruzar los pies', 'Hooks inside the thighs, never crossed.|Ganchos por dentro de los muslos, nunca cruzados.']],
@@ -203,6 +203,7 @@ for (const k in ACC) {
   });
 }
 
+for (const id of ['prepPos_pie_n_3', 'prepSub_pie_n_4', 'hold_espalda_top_0']) TECNICAS.find(t => t.id === id).mapa = 1;   // these are in the user's map too
 for (const t of TECNICAS) { const c = CAMINOS[t.id] || [1, 1, .14, 0]; t.camino = { recoge: c[0], lado: c[1], arco: c[2], rueda: c[3] }; t.claves = CLAVES[t.id] || []; const f = CAMINOS_F[t.id]; if (f) t.caminoF = { recoge: f[0], lado: f[1], arco: f[2], rueda: f[3] }; }
 
 // ---------- What each option is FOR ----------

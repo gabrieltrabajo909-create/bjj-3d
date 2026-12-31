@@ -13,7 +13,7 @@ const ES_POS = {   // Spanish names and texts of the first 11 positions: [name, 
   gc: ['Guardia cerrada', 'dentro de la guardia', 'con la guardia cerrada', 'El de abajo cruza los tobillos detrás de la espalda del rival. Muy buena para raspar y atacar brazos y cuello; el de arriba tiene que abrirla antes de pasar.'],
   ga: ['Guardia abierta', 'pasando la guardia', 'jugando guardia abierta', 'El de abajo controla con los pies en la cadera y agarres en las muñecas. El de arriba está parado y quiere pasar.'],
   media: ['Media guardia', 'arriba en media guardia', 'jugando media guardia', 'El de abajo atrapa una pierna del rival. Arriba quiere liberar la pierna; abajo quiere meter el brazo por debajo de la axila para raspar o ir a la espalda.'],
-  cien: ['Cien kilos', 'controlando en cien kilos', 'debajo de cien kilos', 'Pecho contra pecho, cruzado sobre el cuerpo (side control). Posición dominante: arriba presiona y ataca los brazos; abajo hace marcos y saca la cadera.'],
+  cien: ['Side control', 'controlando en side control', 'debajo de side control', 'Pecho contra pecho, cruzado sobre el cuerpo. Posición dominante: arriba presiona y ataca los brazos; abajo hace marcos y saca la cadera.'],
   rodilla: ['Rodilla en la panza', 'con la rodilla en la panza', 'con la rodilla encima', 'La rodilla en el estómago y la otra pierna apoyada afuera. Mucha presión y movilidad; abre la armbar y la montada.'],
   montada: ['Montada', 'montado', 'con el rival montado', 'Sentado sobre el torso del rival. Vale 4 puntos y abre armbars y estrangulaciones. Desde abajo: upa o codo-rodilla.'],
   espalda: ['Control de espalda', 'en la espalda, con ganchos', 'con la espalda tomada', 'Pecho contra espalda, ganchos con los pies y agarre de cinturón de seguridad. Es la posición con más finalizaciones en competencia.'],
@@ -68,7 +68,7 @@ N('throwby', 'Throw-by', 'Tirón al costado (throw-by)', 'pie', 'n', 'tortuga', 
   'Do not push forward with your weight on the tie-up.|No empujes con todo tu peso apoyado en el agarre.');
 N('uchimata', 'Uchi-mata (inner thigh throw)', 'Uchi-mata (proyección por el muslo)', 'pie', 'n', 'cien', 'yo', 2, .25, 'Takedown', { f: .2, h: .2 }, RIV('tortuga'), null, 'EST',
   'Turn in, sweep between the legs with your thigh and rotate the opponent over your hip.|Girá hacia adentro, barré entre sus piernas con el muslo y rotalo sobre tu cadera.',
-  'Lands in side control, but turning your back is a real risk.|Caés en cien kilos, pero dar la espalda es un riesgo real.',
+  'Lands in side control, but turning your back is a real risk.|Caés en side control, pero dar la espalda es un riesgo real.',
   'Block the hip, step around the leg and take the back.|Bloqueá la cadera, rodeá la pierna y tomá la espalda.');
 N('ouchi', 'Inside trip (o-uchi-gari)', 'Barrida interior (o-uchi-gari)', 'pie', 'n', 'gc', 'yo', 2, .36, 'Takedown', { w: .2 }, null, null, 'EST',
   'Hook the inside of the leg with yours and drive the chest back.|Enganchá su pierna por dentro con la tuya y empujá el pecho hacia atrás.',
@@ -304,7 +304,7 @@ N('armbar_lejos', 'Far-side armbar', 'Armbar al brazo lejano', 'cien', 'top', 'S
   'Hook the outside arm, spin around the head and sit back.|Pescá el brazo de afuera, girá alrededor de la cabeza y sentate.',
   'Fish the far arm when they push your neck. Missing it costs the position.|Pescá el brazo lejano cuando te empuja el cuello. Si falla perdés la posición.',
   'Do not push with a straight arm.|No empujes con el brazo estirado.');
-N('ezequiel_cien', 'Ezekiel from side control', 'Ezequiel desde cien kilos', 'cien', 'top', 'SUB', null, 0, .14, SUB, { f: .2 }, null, 'sub_ezequiel_cien', 'EST',
+N('ezequiel_cien', 'Ezekiel from side control', 'Ezequiel desde side control', 'cien', 'top', 'SUB', null, 0, .14, SUB, { f: .2 }, null, 'sub_ezequiel_cien', 'EST',
   'Arm behind the head, hold your own forearm and push the other one over the throat.|Brazo detrás de la cabeza, agarrate el antebrazo y pasá el antebrazo por la garganta.',
   'Hidden and low risk.|Disimulada y de poco riesgo.',
   'Both hands under the forearm and turn in.|Las dos manos bajo el antebrazo y girá hacia él.');
@@ -350,9 +350,9 @@ N('esp_ns', 'Kimura grip to the back', 'Del agarre de kimura a la espalda', 'ns'
   'Lift with the kimura grip, sit behind and put the hooks in.|Levantalo con el agarre de kimura, sentate atrás y poné los ganchos.',
   'The grip controls the turn, so you arrive first.|El agarre controla el giro, así que llegás primero.',
   'Keep your back on the mat.|Mantené la espalda en el piso.');
-N('cien_ns', 'Return to side control', 'Volver a cien kilos', 'ns', 'top', 'cien', 'yo', 0, .85, 'Transition', {}, null, null, 'EST',
+N('cien_ns', 'Return to side control', 'Volver a side control', 'ns', 'top', 'cien', 'yo', 0, .85, 'Transition', {}, null, null, 'EST',
   'Walk back around to the side, hips low.|Caminá de vuelta al costado con la cadera baja.',
-  'From side control the mount is available again.|Desde cien kilos vuelve a estar disponible la montada.',
+  'From side control the mount is available again.|Desde side control vuelve a estar disponible la montada.',
   'Use the movement to put a knee in.|Aprovechá el movimiento para meter una rodilla.');
 N('tortuga_ns', 'Bridge and turn to turtle', 'Puente y girar a tortuga', 'ns', 'bot', 'tortuga', 'rival', 0, .36, 'Escape', { f: .1 }, null, null, 'EST',
   'Frame on the hips, bridge to one side and turn to your knees.|Marcos en la cadera, puente a un lado y girá a las rodillas.',
@@ -368,12 +368,12 @@ N('media_ns', 'Hip escape to half guard', 'Sacar la cadera a media guardia', 'ns
   'Switch your base and stay away from the legs.|Cambiá la base y alejate de las piernas.');
 
 // ---------- Knee on belly ----------
-N('cien_rod', 'Settle back to side control', 'Volver a cien kilos', 'rodilla', 'top', 'cien', 'yo', 0, .86, 'Transition', {}, null, null, 'EST',
+N('cien_rod', 'Settle back to side control', 'Volver a side control', 'rodilla', 'top', 'cien', 'yo', 0, .86, 'Transition', {}, null, null, 'EST',
   'Drop the hip and go back chest to chest.|Bajá la cadera y volvé pecho contra pecho.',
   'The safe choice when they start to escape.|La opción segura cuando empieza a escaparse.',
   'Keep the knee in when the weight moves.|Dejá la rodilla adentro cuando se mueve el peso.');
 N('kimura_rod', 'Far-side kimura', 'Kimura al brazo lejano', 'rodilla', 'top', 'SUB', null, 0, .16, SUB, { f: .35 }, null, 'sub_kimura_cien', 'EST',
-  'Catch the arm that pushes your knee and drop to side control with the lock.|Atrapá el brazo que te empuja la rodilla y bajá a cien kilos con la llave.',
+  'Catch the arm that pushes your knee and drop to side control with the lock.|Atrapá el brazo que te empuja la rodilla y bajá a side control con la llave.',
   'Uses the push that everyone does under the knee.|Aprovecha el empujón que hace todo el mundo.',
   'Push with a tight elbow.|Empujá con el codo pegado.');
 N('esp_rod', 'Spin to the back', 'Girar a la espalda', 'rodilla', 'top', 'espalda', 'yo', 4, .30, 'Back take', {}, null, null, 'EST',
@@ -396,7 +396,7 @@ N('ashi_rod', 'Catch the posted leg', 'Atrapar la pierna apoyada', 'rodilla', 'b
 // ---------- Mount ----------
 N('kata_mont', 'Arm triangle from mount', 'Triángulo de brazo desde la montada', 'montada', 'top', 'SUB', null, 0, .18, SUB, { f: .2, w: .2 }, YO('cien'), 'sub_kata_mont', 'EST',
   'Push the elbow across the face, lock the head and arm, and step off to the side.|Empujá el codo cruzando la cara, cerrá cabeza y brazo y bajate al costado.',
-  'If it fails you still have side control.|Si falla, todavía tenés cien kilos.',
+  'If it fails you still have side control.|Si falla, todavía tenés side control.',
   'Keep the elbows on your ribs.|Los codos pegados a las costillas.');
 N('ezequiel_mont', 'Ezekiel from mount', 'Ezequiel desde la montada', 'montada', 'top', 'SUB', null, 0, .24, SUB, { f: .15 }, null, 'sub_ezequiel_mont', 'GC',
   'One arm behind the head, make a fist against the neck and drive the other hand across the throat.|Un brazo detrás de la cabeza, cerrá el puño contra el cuello y pasá la otra mano por la garganta.',
@@ -490,7 +490,7 @@ N('kimura_tort', 'Kimura roll', 'Rodada de kimura', 'tortuga', 'bot', 'SUB', nul
 // ---------- Front headlock ----------
 N('cien_frente', 'Cow catcher', 'Vuelta con control de cabeza (cow catcher)', 'frente', 'top', 'cien', 'yo', 2, .36, 'Takedown', { f: .25, w: .1 }, null, null, 'EST',
   'Lock the head and the far arm, drive and roll them to the back.|Cerrá la cabeza y el brazo lejano, empujá y dalo vuelta de espaldas.',
-  'Goes directly to side control.|Va directo a cien kilos.',
+  'Goes directly to side control.|Va directo a side control.',
   'Post the free arm wide.|Apoyá lejos el brazo libre.');
 N('brazo_guil', 'Arm-in guillotine', 'Guillotina con brazo adentro', 'frente', 'top', 'SUB', null, 0, .17, SUB, { f: .3 }, RIV('gc'), 'sub_guillotina', 'EST',
   'Neck and one arm inside the grip, sit to the side and crunch.|Cuello y un brazo dentro del agarre, sentate de costado y cerrá el cuerpo.',
